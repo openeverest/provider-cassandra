@@ -346,6 +346,8 @@ the target version — upgrade the provider chart first.
   [definition/](definition/) and published on the `Provider` resource
   (`kubectl get provider provider-cassandra -o yaml`). The provider rejects an Instance that
   does not match them, and the UI checks the form against them as you type.
+- **Parameter reference:** every value users can set, with its type, constraints and
+  description, in the generated [docs/reference.md](docs/reference.md).
 
 The technology-specific knobs worth knowing about:
 
@@ -390,6 +392,7 @@ code generation, and the backup/restore interfaces are documented once for all p
 | `internal/common/` | Component name constants |
 | `definition/` | Provider identity, component types, versions, topologies, backup classes |
 | `charts/provider-cassandra/` | Helm chart (`generated/` is produced by `make generate`) |
+| `docs/reference.md` | Generated parameter reference (`make generate`, from `hack/reference-docs`); change the doc comments in `definition/`, not this file |
 | `config/rbac/role.yaml` | Generated `ClusterRole` — do not edit |
 | `test/integration/` | Chainsaw suites: `core` |
 | `examples/` | Example `Instance` resources |

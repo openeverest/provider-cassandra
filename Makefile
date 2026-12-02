@@ -100,18 +100,18 @@ operator-crds: helm-deps ## Copy the CRDs of the k8ssandra-operator chart pinned
 	@find $(OPERATOR_CHART_DIR) -path '*/crds/*.yaml' | LC_ALL=C sort | while read -r f; do echo '---'; cat "$$f"; done > internal/operatorcrds/crd.yaml
 
 .PHONY: generate
-generate: manifests operator-crds helm-sync-rbac ## Run all code generation (RBAC + operator CRDs + Helm sync + provider spec from definition/).
+generate: manifests operator-crds helm-sync-rbac ## Run all code generation (RBAC + operator CRDs + Helm sync + provider spec and docs/reference.md from definition/).
 	go generate ./...
 	@echo "All generation complete."
 
 .PHONY: verify
 verify: ## Verify that generated files are up-to-date (for CI).
 	@$(MAKE) generate
-	@if git diff --quiet -- config/ definition/ internal/operatorcrds/ $(CHART_DIR)/generated/; then \
+	@if git diff --quiet -- config/ definition/ internal/operatorcrds/ $(CHART_DIR)/generated/ docs/ && [ -z "$$(git ls-files --others --exclude-standard -- docs/)" ]; then \
 		echo "Generated files are up-to-date."; \
 	else \
 		echo "ERROR: Generated files are out of date. Run 'make generate' and commit the changes."; \
-		git diff -- config/ definition/ $(CHART_DIR)/generated/; \
+		git diff -- config/ definition/ $(CHART_DIR)/generated/ docs/; \
 		git diff --stat -- internal/operatorcrds/; \
 		exit 1; \
 	fi
