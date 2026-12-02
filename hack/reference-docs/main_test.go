@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
 	common "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
 	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -73,8 +74,33 @@ func provider(engine *apiextensionsv1.JSONSchemaProps) *corev1alpha1.Provider {
 	return p
 }
 
+// instanceSpec is a small stand-in for the spec of the Instance CRD.
+func instanceSpec() *apiextensionsv1.JSONSchemaProps {
+	open := apiextensionsv1.JSONSchemaProps{Type: "object", Description: "Provider-defined.", XPreserveUnknownFields: boolPtr(true)}
+	return &apiextensionsv1.JSONSchemaProps{
+		Type: "object",
+		Properties: map[string]apiextensionsv1.JSONSchemaProps{
+			"version":    {Type: "string", Description: "Version of the bundle."},
+			"parameters": open,
+			"topology": {Type: "object", Description: "Topology.", Properties: map[string]apiextensionsv1.JSONSchemaProps{
+				"type":       {Type: "string", Description: "Topology name."},
+				"parameters": open,
+			}},
+			"components": {Type: "object", Description: "Components.", AdditionalProperties: &apiextensionsv1.JSONSchemaPropsOrBool{
+				Schema: &apiextensionsv1.JSONSchemaProps{Type: "object", Properties: map[string]apiextensionsv1.JSONSchemaProps{
+					"type":       {Type: "string", Description: "Component type."},
+					"replicas":   {Type: "integer", Description: "Number of replicas."},
+					"parameters": open,
+				}},
+			}},
+		},
+	}
+}
+
+func boolPtr(b bool) *bool { return &b }
+
 func TestRender(t *testing.T) {
-	doc, err := render(provider(&apiextensionsv1.JSONSchemaProps{
+	p := provider(&apiextensionsv1.JSONSchemaProps{
 		Type:     "object",
 		Required: []string{"mode"},
 		Properties: map[string]apiextensionsv1.JSONSchemaProps{
@@ -84,15 +110,24 @@ func TestRender(t *testing.T) {
 				Properties: map[string]apiextensionsv1.JSONSchemaProps{"name": {Type: "string", Description: "Name of the role."}},
 			}}},
 		},
-	}), nil)
+	})
+	p.Spec.DefaultVersion = "17"
+	p.Spec.Versions = []corev1alpha1.VersionBundle{{Name: "17"}, {Name: "16"}}
+	doc, err := render(p, nil, instanceSpec())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
 		"# provider-test reference",
-		"## Component engine (postgresql)\n\nSet in `spec.components.engine.parameters` of an Instance.",
-		"### `mode`\n\n`string` · required · one of `session`, `transaction`\n\nMode of the pool.",
-		"#### `roles[].name`\n\n`string`\n\nName of the role.",
+		// Core fields, narrowed by the provider.
+		"### `spec.version`\n\n`string` · default `\"17\"` · one of `17`, `16`\n\nVersion of the bundle.",
+		// Fields every component has, once.
+		"## Component fields\n\nSet in `spec.components.<name>` of an Instance",
+		"### `spec.components.<name>.replicas`\n\n`integer`\n\nNumber of replicas.",
+		// The provider's schema where the core leaves it open.
+		"## Component engine (postgresql)\n\nSet in `spec.components.engine` of an Instance, whose `type` is `postgresql`.",
+		"#### `spec.components.engine.parameters.mode`\n\n`string` · required · one of `session`, `transaction`\n\nMode of the pool.",
+		"#### `spec.components.engine.parameters.roles[].name`\n\n`string`\n\nName of the role.",
 	} {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("missing %q in\n%s", want, doc)
@@ -100,7 +135,7 @@ func TestRender(t *testing.T) {
 	}
 }
 
-func TestRenderRejectsUndocumentedFields(t *testing.T) {
+func TestRenderRejectsUndocumentedProviderFields(t *testing.T) {
 	_, err := render(provider(&apiextensionsv1.JSONSchemaProps{
 		Type: "object",
 		Properties: map[string]apiextensionsv1.JSONSchemaProps{
@@ -108,8 +143,44 @@ func TestRenderRejectsUndocumentedFields(t *testing.T) {
 				"name": {Type: "string"},
 			}},
 		},
-	}), nil)
-	if err == nil || !strings.Contains(err.Error(), "Component engine (postgresql): bootstrap.name") {
+	}), nil, instanceSpec())
+	if err == nil || !strings.Contains(err.Error(), "Component engine (postgresql): spec.components.engine.parameters.bootstrap.name") {
 		t.Fatalf("render() error = %v, want one naming bootstrap.name", err)
+	}
+}
+
+func TestRenderToleratesUndocumentedCoreFields(t *testing.T) {
+	spec := instanceSpec()
+	spec.Properties["undocumented"] = apiextensionsv1.JSONSchemaProps{Type: "string"}
+	doc, err := render(provider(&apiextensionsv1.JSONSchemaProps{Type: "object"}), nil, spec)
+	if err != nil {
+		t.Fatalf("render() error = %v, want none: the core API's fields are not the provider's to document", err)
+	}
+	if !strings.Contains(string(doc), "### `spec.undocumented`") {
+		t.Errorf("a core field without a description is missing from\n%s", doc)
+	}
+}
+
+func TestInstanceSectionsSplicesBackupClassParameters(t *testing.T) {
+	spec := instanceSpec()
+	spec.Properties["backup"] = apiextensionsv1.JSONSchemaProps{Type: "object", Properties: map[string]apiextensionsv1.JSONSchemaProps{
+		"storages": {Type: "array", Items: &apiextensionsv1.JSONSchemaPropsOrArray{Schema: &apiextensionsv1.JSONSchemaProps{
+			Type: "object", Properties: map[string]apiextensionsv1.JSONSchemaProps{
+				"schedules": {Type: "array", Items: &apiextensionsv1.JSONSchemaPropsOrArray{Schema: &apiextensionsv1.JSONSchemaProps{
+					Type: "object", Properties: map[string]apiextensionsv1.JSONSchemaProps{
+						"parameters": {Type: "object", XPreserveUnknownFields: boolPtr(true)},
+					},
+				}}},
+			},
+		}}},
+	}}
+	class := backupv1alpha1.BackupClass{}
+	class.Spec.ParametersSchema = common.ParametersSchema{OpenAPIV3Schema: &apiextensionsv1.JSONSchemaProps{
+		Type:       "object",
+		Properties: map[string]apiextensionsv1.JSONSchemaProps{"fullBackup": {Type: "boolean"}},
+	}}
+	_, err := render(provider(&apiextensionsv1.JSONSchemaProps{Type: "object"}), []backupv1alpha1.BackupClass{class}, spec)
+	if err == nil || !strings.Contains(err.Error(), "spec.backup.storages[].schedules[].parameters.fullBackup") {
+		t.Fatalf("render() error = %v, want the schedule parameter the BackupClass defines to be checked", err)
 	}
 }

@@ -25,16 +25,17 @@ func main() {
 	definitionFile := flag.String("definition", "definition/provider.yaml", "provider definition, for the provider's name")
 	providerFile := flag.String("provider", "charts/provider-cassandra/generated/provider-spec.yaml", "generated Provider manifest")
 	backupClassDir := flag.String("backupclasses", "charts/provider-cassandra/generated/backupclasses", "directory of generated BackupClass manifests")
+	instanceCRD := flag.String("instance-crd", "", "Instance CRD of OpenEverest core (default: the one of the core module in go.mod)")
 	out := flag.String("out", "docs/reference.md", "Markdown file to write")
 	flag.Parse()
 
-	if err := run(*definitionFile, *providerFile, *backupClassDir, *out); err != nil {
+	if err := run(*definitionFile, *providerFile, *backupClassDir, *instanceCRD, *out); err != nil {
 		fmt.Fprintln(os.Stderr, "reference-docs:", err)
 		os.Exit(1)
 	}
 }
 
-func run(definitionFile, providerFile, backupClassDir, out string) error {
+func run(definitionFile, providerFile, backupClassDir, instanceCRD, out string) error {
 	var definition struct {
 		Name string `json:"name"`
 	}
@@ -62,7 +63,17 @@ func run(definitionFile, providerFile, backupClassDir, out string) error {
 		classes = append(classes, class)
 	}
 
-	doc, err := render(&provider, classes)
+	if instanceCRD == "" {
+		if instanceCRD, err = instanceCRDPath(); err != nil {
+			return err
+		}
+	}
+	instanceSpec, err := loadInstanceSpec(instanceCRD)
+	if err != nil {
+		return err
+	}
+
+	doc, err := render(&provider, classes, instanceSpec)
 	if err != nil {
 		return err
 	}
@@ -83,69 +94,71 @@ func readYAML(path string, into any) error {
 	return nil
 }
 
-// section is one schema users fill in, such as an Instance component's parameters.
+// section is one schema users fill in, such as the fields of an Instance component.
 type section struct {
 	title  string
 	where  string
-	schema *common.ParametersSchema
+	schema *apiextensionsv1.JSONSchemaProps
+	// prefix is the path of the schema's fields, such as "spec.".
+	prefix string
+	// strict lists the paths whose fields the provider defines. Those must
+	// have a description; the core API's fields are only reported.
+	strict []string
 }
 
-func sections(provider *corev1alpha1.Provider, classes []backupv1alpha1.BackupClass) []section {
-	spec := provider.Spec
+// classSections are the values of Backups and Restores, defined by BackupClasses.
+// The BackupClass values of an Instance's schedules and PITR are in its sections.
+func classSections(classes []backupv1alpha1.BackupClass) []section {
 	var out []section
-	out = append(out, section{"Instance parameters", "`spec.parameters` of an Instance", spec.ParametersSchema})
-	for _, name := range sortedKeys(spec.Components) {
-		c := spec.Components[name]
-		out = append(out, section{
-			fmt.Sprintf("Component %s (%s)", name, c.Type),
-			fmt.Sprintf("`spec.components.%s.parameters` of an Instance", name),
-			c.ParametersSchema,
-		})
-	}
-	for _, name := range sortedKeys(spec.Topologies) {
-		out = append(out, section{
-			fmt.Sprintf("Topology %s", name),
-			fmt.Sprintf("`spec.topology.parameters` of an Instance with `spec.topology.type: %s`", name),
-			spec.Topologies[name].ParametersSchema,
-		})
-	}
 	for _, class := range classes {
 		out = append(out, section{
-			fmt.Sprintf("BackupClass %s: backups", class.Name),
-			"`spec.parameters` of a Backup, and `spec.backup.storages[].schedules[].parameters` of an Instance, " +
+			title: fmt.Sprintf("BackupClass %s: backups", class.Name),
+			where: "`spec.parameters` of a Backup, and `spec.backup.storages[].schedules[].parameters` of an Instance, " +
 				fmt.Sprintf("with BackupClass `%s`", class.Name),
-			&class.Spec.ParametersSchema,
+			schema: schemaOf(&class.Spec.ParametersSchema),
+			strict: []string{""},
 		}, section{
-			fmt.Sprintf("BackupClass %s: restores", class.Name),
-			fmt.Sprintf("`spec.parameters` of a Restore from a backup of BackupClass `%s`", class.Name),
-			&class.Spec.RestoreParametersSchema,
+			title:  fmt.Sprintf("BackupClass %s: restores", class.Name),
+			where:  fmt.Sprintf("`spec.parameters` of a Restore from a backup of BackupClass `%s`", class.Name),
+			schema: schemaOf(&class.Spec.RestoreParametersSchema),
+			strict: []string{""},
 		})
-		if pm := class.Spec.ProviderManaged; pm != nil {
-			out = append(out, section{
-				fmt.Sprintf("BackupClass %s: point-in-time recovery", class.Name),
-				fmt.Sprintf("`spec.backup.storages[].pitr.parameters` of an Instance, with BackupClass `%s`", class.Name),
-				pm.PITRParametersSchema,
-			})
-		}
 	}
-	return slices.DeleteFunc(out, func(s section) bool { return !hasFields(s.schema) })
+	return slices.DeleteFunc(out, func(s section) bool { return len(s.schema.Properties) == 0 })
 }
 
-func render(provider *corev1alpha1.Provider, classes []backupv1alpha1.BackupClass) ([]byte, error) {
+// schemaOf is the schema of a ParametersSchema, empty if it has none.
+func schemaOf(p *common.ParametersSchema) *apiextensionsv1.JSONSchemaProps {
+	if p == nil || p.OpenAPIV3Schema == nil {
+		return &apiextensionsv1.JSONSchemaProps{}
+	}
+	return p.OpenAPIV3Schema
+}
+
+// isStrict tells whether path is below one of the strict paths.
+func isStrict(path string, strict []string) bool {
+	for _, p := range strict {
+		if p == "" || path == p || strings.HasPrefix(path, p+".") || strings.HasPrefix(path, p+"[") {
+			return true
+		}
+	}
+	return false
+}
+
+func render(provider *corev1alpha1.Provider, classes []backupv1alpha1.BackupClass, instanceSpec *apiextensionsv1.JSONSchemaProps) ([]byte, error) {
 	var b bytes.Buffer
 	w := func(format string, args ...any) { fmt.Fprintf(&b, format, args...) }
-	secs := sections(provider, classes)
+	secs := append(instanceSections(provider, classes, instanceSpec), classSections(classes)...)
 
-	w("<!-- Generated by `make generate` (hack/reference-docs) from the doc comments of the\n")
-	w("     types in definition/. Do not edit: change the comments and regenerate. -->\n\n")
+	w("<!-- Generated by `make generate` (hack/reference-docs) from the OpenEverest Instance CRD and\n")
+	w("     the doc comments of the types in definition/. Do not edit: change the comments and regenerate. -->\n\n")
 	w("# %s reference\n\n", provider.Name)
-	w("Every value users can set on an Instance, a Backup or a Restore of this provider, with its\n")
-	w("type, constraints and description. The provider's admission webhook checks them against\n")
-	w("the same schemas, which the `Provider` and `BackupClass` resources publish\n")
-	w("(`kubectl get provider %s -o yaml`).\n\n", provider.Name)
-	w("The fields of the Instance itself (`spec.version`, `spec.components.<name>.replicas`,\n")
-	w("`resources`, `storage`, `schedulingPolicy`, `spec.dataSource`, ...) are OpenEverest's:\n")
-	w("`kubectl explain instance.spec`.\n\n")
+	w("Every field of an Instance (`spec`) of this provider, with its type, constraints and\n")
+	w("description, and the values of its Backups and Restores. The fields every provider has are\n")
+	w("OpenEverest's (`kubectl explain instance.spec`); the provider adds the versions, the\n")
+	w("topologies and components it supports, and the schemas of the `parameters` fields. The\n")
+	w("provider's admission webhook checks `parameters` against those schemas, which the `Provider`\n")
+	w("and `BackupClass` resources publish (`kubectl get provider %s -o yaml`).\n\n", provider.Name)
 
 	w("- [Versions](#versions)\n- [Topologies](#topologies)\n")
 	for _, s := range secs {
@@ -156,13 +169,24 @@ func render(provider *corev1alpha1.Provider, classes []backupv1alpha1.BackupClas
 	renderVersions(w, provider.Spec)
 	renderTopologies(w, provider.Spec)
 
-	var missing []string
+	var missing, core []string
 	for _, s := range secs {
 		w("## %s\n\n", s.title)
 		w("Set in %s.\n\n", s.where)
-		missing = append(missing, renderFields(w, s.title, "", s.schema.OpenAPIV3Schema, 0)...)
+		for _, path := range renderFields(w, s.prefix, s.schema, 0) {
+			if isStrict(path, s.strict) {
+				missing = append(missing, fmt.Sprintf("%s: %s", s.title, path))
+			} else {
+				core = append(core, path)
+			}
+		}
 	}
 
+	if len(core) > 0 {
+		// Not this provider's to fix: report, so they reach OpenEverest.
+		fmt.Fprintf(os.Stderr, "reference-docs: %d fields of the OpenEverest API have no description:\n  %s\n",
+			len(core), strings.Join(core, "\n  "))
+	}
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("no description for %d fields; add a doc comment to their Go field:\n  %s",
 			len(missing), strings.Join(missing, "\n  "))
@@ -234,7 +258,7 @@ func renderTopologies(w func(string, ...any), spec corev1alpha1.ProviderSpec) {
 
 // renderFields writes a heading per property of s, depth first, and returns
 // the paths of the properties without a description.
-func renderFields(w func(string, ...any), sectionTitle, prefix string, s *apiextensionsv1.JSONSchemaProps, depth int) []string {
+func renderFields(w func(string, ...any), prefix string, s *apiextensionsv1.JSONSchemaProps, depth int) []string {
 	if s == nil {
 		return nil
 	}
@@ -249,7 +273,7 @@ func renderFields(w func(string, ...any), sectionTitle, prefix string, s *apiext
 		w("%s `%s`\n\n", level, path)
 		w("%s\n\n", constraints(&prop, slices.Contains(s.Required, name)))
 		if strings.TrimSpace(prop.Description) == "" {
-			missing = append(missing, fmt.Sprintf("%s: %s", sectionTitle, path))
+			missing = append(missing, path)
 		} else {
 			w("%s\n\n", markdown(prop.Description))
 		}
@@ -260,7 +284,7 @@ func renderFields(w func(string, ...any), sectionTitle, prefix string, s *apiext
 			w("\n")
 		}
 		child, childPrefix := children(&prop, path)
-		missing = append(missing, renderFields(w, sectionTitle, childPrefix, child, depth+1)...)
+		missing = append(missing, renderFields(w, childPrefix, child, depth+1)...)
 	}
 	return missing
 }
