@@ -15,10 +15,12 @@ componentTypes:
             - version: "5.0.4"
               image: k8ssandra/cass-management-api:5.0.4-ubi
     medusa:
-        defaultVersion: "0.22.3"
+        defaultVersion: "0.32.0"
         versions:
             - version: "0.22.3"
               image: k8ssandra/medusa:0.22.3
+            - version: "0.32.0"
+              image: k8ssandra/medusa:0.32.0
     # The version the bundled k8ssandra-operator ships. Unlike medusa, the
     # provider applies this image.
     reaper:
@@ -34,10 +36,10 @@ versions:
     - name: "5.0"
       components:
         engine: "5.0.4"
-        backupAgent: "0.22.3"
+        backupAgent: "0.32.0"
         repair: "5.1.0"
     - name: "4.1"
       components:
         engine: "4.1.9"
-        backupAgent: "0.22.3"
+        backupAgent: "0.32.0"
         repair: "5.1.0"

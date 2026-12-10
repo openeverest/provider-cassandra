@@ -11,10 +11,12 @@ spec:
         - image: k8ssandra/cass-management-api:5.0.4-ubi
           version: 5.0.4
     medusa:
-      defaultVersion: 0.22.3
+      defaultVersion: 0.32.0
       versions:
         - image: k8ssandra/medusa:0.22.3
           version: 0.22.3
+        - image: k8ssandra/medusa:0.32.0
+          version: 0.32.0
     reaper:
       defaultVersion: 5.1.0
       versions:
@@ -340,12 +342,12 @@ spec:
         - repairs
   versions:
     - components:
-        backupAgent: 0.22.3
+        backupAgent: 0.32.0
         engine: 5.0.4
         repair: 5.1.0
       name: "5.0"
     - components:
-        backupAgent: 0.22.3
+        backupAgent: 0.32.0
         engine: 4.1.9
         repair: 5.1.0
       name: "4.1"
