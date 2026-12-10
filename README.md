@@ -339,8 +339,8 @@ on the Instance (`spec.monitoring.destinations`), not as a component; see [Monit
 <!-- BEGIN GENERATED: versions -->
 | Version bundle | Default | cassandra | medusa | reaper |
 |---|---|---|---|---|
-| `5.0` | ✅ | `5.0.4` | `0.32.0` | `5.1.0` |
-| `4.1` | | `4.1.9` | `0.32.0` | `5.1.0` |
+| `5.0` | ✅ | `5.0.6` | `0.32.0` | `5.1.0` |
+| `4.1` | | `4.1.10` | `0.32.0` | `5.1.0` |
 <!-- END GENERATED: versions -->
 
 Source of truth: [definition/versions.yaml](definition/versions.yaml).
