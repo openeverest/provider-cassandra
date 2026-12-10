@@ -38,8 +38,9 @@ parametersSchema:
 providerManaged:
     limits:
         maxStorages: 1
+        maxPITREnabledStorages: 1
     pitrParametersSchema:
         openAPIV3Schema: MedusaPITRParameters
-    supportsPITR: false
+    supportsPITR: true
 restoreParametersSchema:
     openAPIV3Schema: MedusaRestoreParameters

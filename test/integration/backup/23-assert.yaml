@@ -8,3 +8,17 @@ status:
     group: medusa.k8ssandra.io
     kind: MedusaBackupJob
     name: cass-backup-manual
+---
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: cass-backup
+status:
+  backup:
+    storages:
+      - name: s3-storage
+        pitr:
+          state: Available
+          reason: WindowAvailable
+          earliestRestorableTime: "2026-01-01T00:05:00Z"
+          latestRestorableTime: "2026-01-01T00:05:00Z"

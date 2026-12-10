@@ -38,6 +38,11 @@ func TestShippedBackupClasses(t *testing.T) {
 	class := classes[0]
 	assert.Equal(t, backupClassName, class.Name)
 	assert.Equal(t, p.Name(), class.Spec.ExecutorProvider())
+	require.NotNil(t, class.Spec.ProviderManaged)
+	assert.True(t, class.Spec.ProviderManaged.SupportsPITR)
+	require.NotNil(t, class.Spec.ProviderManaged.Limits)
+	require.NotNil(t, class.Spec.ProviderManaged.Limits.MaxPITREnabledStorages)
+	assert.EqualValues(t, 1, *class.Spec.ProviderManaged.Limits.MaxPITREnabledStorages)
 
 	entry := class.Spec.FindBackupStorageClass(s3class.ClassName)
 	require.NotNil(t, entry)

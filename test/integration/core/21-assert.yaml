@@ -4,8 +4,8 @@ metadata:
   name: cass-core
 spec:
   cassandra:
-    serverVersion: 5.0.4
-    serverImage: k8ssandra/cass-management-api:5.0.4-ubi
+    serverVersion: 5.0.6
+    serverImage: k8ssandra/cass-management-api:5.0.6-ubi
     datacenters:
       - metadata:
           name: dc1-32dfcac1

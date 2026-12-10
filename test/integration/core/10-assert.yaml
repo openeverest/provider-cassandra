@@ -15,8 +15,8 @@ spec:
     serverType: cassandra
     # Monitoring extensions scrape the published endpoint: no ServiceMonitor.
     (telemetry == null): true
-    serverVersion: 4.1.9
-    serverImage: k8ssandra/cass-management-api:4.1.9-ubi
+    serverVersion: 4.1.10
+    serverImage: k8ssandra/cass-management-api:4.1.10-ubi
     resources:
       requests:
         cpu: 500m

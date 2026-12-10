@@ -12,6 +12,8 @@ spec:
     storages:
       - storageRef:
           name: s3-storage
+        pitr:
+          enabled: true
         schedules:
           - name: hourly
             enabled: true

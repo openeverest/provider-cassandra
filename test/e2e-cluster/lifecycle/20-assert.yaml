@@ -8,7 +8,7 @@ spec:
   replicas: 3
   template:
     spec:
-      (containers[?name == 'cassandra'] | [0].image): k8ssandra/cass-management-api:5.0.4-ubi
+      (containers[?name == 'cassandra'] | [0].image): k8ssandra/cass-management-api:5.0.6-ubi
 (status.observedGeneration == metadata.generation): true
 status:
   readyReplicas: 3

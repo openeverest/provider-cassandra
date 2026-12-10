@@ -29,7 +29,7 @@ A single datacenter with one rack. See [README.md#capabilities](README.md#capabi
 |---|---|
 | Provisioning, horizontal/vertical scaling, storage expansion, version upgrades (4.1, 5.0) | ✅ |
 | Heap sizing (`heapInitialSize`, `heapMaxSize`) | ✅ |
-| Medusa backups: on demand, scheduled, in-place restore, S3-compatible storage only | ✅ |
+| Medusa backups: on demand, scheduled, in-place backup restore and PITR, S3-compatible storage only | ✅ |
 | Retention (`retention`) | ⚠️ `count` only (`time` is rejected); applies to the whole cluster (highest value across schedules), not to each schedule |
 | Monitoring | ✅ the management API's metrics endpoint is published for monitoring extensions |
 | Status | ✅ facts for the Instance conditions (converged, available, problems, operations, desired pods), from the datacenter's conditions and the engine pods |
@@ -37,8 +37,7 @@ A single datacenter with one rack. See [README.md#capabilities](README.md#capabi
 
 Gaps in the current code:
 
-- The `medusa` entry in [definition/versions.yaml](definition/versions.yaml) is not applied. The operator runs its own default Medusa image, so the pinned `0.22.3`
-  is out of date (operator `1.32.x` ships Medusa `0.29`–`0.30`).
+- The `medusa` entry in [definition/versions.yaml](definition/versions.yaml) is not applied. The bundled operator runs its own Medusa `0.32.0` default.
 - Backups don't work under OpenShift's `restricted-v2` SCC: the Medusa image only runs as
   UID 999 ([cassandra-medusa#832](https://github.com/thelastpickle/cassandra-medusa/issues/832)).
 - The provider ignores these `Instance` fields: `service`, `userSecretRef`,

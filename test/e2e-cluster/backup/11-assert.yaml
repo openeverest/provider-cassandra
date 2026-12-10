@@ -13,7 +13,7 @@ metadata:
   name: cass-backup
 spec:
   cassandra:
-    serverVersion: 5.0.4
+    serverVersion: 5.0.6
   medusa:
     storageProperties:
       storageProvider: s3_compatible

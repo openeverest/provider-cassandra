@@ -131,6 +131,9 @@ func New(opts ...Option) *Provider {
 				// enter and leave Restoring when one starts or ends.
 				controller.WatchExternal(&backupv1alpha1.Restore{},
 					handler.EnqueueRequestsFromMapFunc(enqueueRestoreInstance)),
+				// PITR storage status advances as Medusa backup jobs finish.
+				controller.WatchExternal(&medusaapi.MedusaBackupJob{},
+					handler.EnqueueRequestsFromMapFunc(enqueuePITRBackupInstance)),
 				// The certificate Secrets, so a renewed certificate reaches
 				// the stores the nodes read.
 				controller.WatchExternal(&corev1.Secret{},

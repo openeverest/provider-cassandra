@@ -3,18 +3,24 @@
 spec:
   componentTypes:
     cassandra:
-      defaultVersion: 5.0.4
+      defaultVersion: 5.0.6
       kind: cassandra
       versions:
         - image: k8ssandra/cass-management-api:4.1.9-ubi
           version: 4.1.9
+        - image: k8ssandra/cass-management-api:4.1.10-ubi
+          version: 4.1.10
         - image: k8ssandra/cass-management-api:5.0.4-ubi
           version: 5.0.4
+        - image: k8ssandra/cass-management-api:5.0.6-ubi
+          version: 5.0.6
     medusa:
-      defaultVersion: 0.22.3
+      defaultVersion: 0.32.0
       versions:
         - image: k8ssandra/medusa:0.22.3
           version: 0.22.3
+        - image: k8ssandra/medusa:0.32.0
+          version: 0.32.0
     reaper:
       defaultVersion: 5.1.0
       versions:
@@ -340,12 +346,12 @@ spec:
         - repairs
   versions:
     - components:
-        backupAgent: 0.22.3
-        engine: 5.0.4
+        backupAgent: 0.32.0
+        engine: 5.0.6
         repair: 5.1.0
       name: "5.0"
     - components:
-        backupAgent: 0.22.3
-        engine: 4.1.9
+        backupAgent: 0.32.0
+        engine: 4.1.10
         repair: 5.1.0
       name: "4.1"
