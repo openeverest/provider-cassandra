@@ -4,7 +4,7 @@ metadata:
   name: cass-core
 spec:
   cassandra:
-    serverVersion: 4.1.9
+    serverVersion: 4.1.10
     resources:
       requests:
         cpu: "1"
