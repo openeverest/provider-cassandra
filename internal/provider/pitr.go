@@ -61,6 +61,10 @@ func markPITRBackup(c *controller.Context, job *medusaapi.MedusaBackupJob) bool 
 		job.Labels[controller.InstanceLabel] = c.Name()
 		changed = true
 	}
+	if job.Labels[scheduleInstanceLabel] != c.Name() {
+		job.Labels[scheduleInstanceLabel] = c.Name()
+		changed = true
+	}
 	if medusaPITR(c) != nil && job.Labels[pitrBackupLabel] != "true" {
 		job.Labels[pitrBackupLabel] = "true"
 		changed = true

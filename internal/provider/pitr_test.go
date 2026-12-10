@@ -72,6 +72,7 @@ func TestMarkPITRBackup(t *testing.T) {
 
 	assert.True(t, markPITRBackup(c, job))
 	assert.Equal(t, c.Name(), job.Labels[controller.InstanceLabel])
+	assert.Equal(t, c.Name(), job.Labels[scheduleInstanceLabel])
 	assert.Equal(t, "true", job.Labels[pitrBackupLabel])
 	assert.False(t, markPITRBackup(c, job))
 }
