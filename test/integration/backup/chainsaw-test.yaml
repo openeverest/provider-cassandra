@@ -98,6 +98,19 @@ spec:
         - assert:
             file: 41-assert.yaml
 
+    - name: pitr-restore
+      try:
+        - apply:
+            file: 42-create-pitr-restore.yaml
+        - assert:
+            file: 42-assert.yaml
+        - script:
+            content: |
+              kubectl -n $NAMESPACE patch medusarestorejob/cass-backup-pitr-restore --subresource status --type merge \
+                -p '{"status":{"restoreKey":"simulated-pitr","startTime":"2026-01-01T03:00:00Z","finishTime":"2026-01-01T03:10:00Z","finished":["pod-0"]}}'
+        - assert:
+            file: 43-assert.yaml
+
     - name: remove-schedule
       try:
         - patch:

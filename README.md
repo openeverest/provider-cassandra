@@ -76,7 +76,13 @@ Stateful workloads additionally report:
 | Backups (on demand) | ✅ | operator-native (`executionMode: ProviderManaged`) via Medusa; a backup stays `Pending` until the cluster has finished applying changes and Medusa is ready on every node, such as during the rollout that enabling backups starts |
 | Restore | ✅ | in place, via Medusa restore jobs |
 | Scheduled backups | ✅ | recurring backups via Medusa's native scheduler; retention (`retention`, `count` type only) is enforced cluster-wide, not per-schedule |
-| PITR | 🚧 | not yet supported |
+| PITR | ✅ | Medusa commitlog archiving and in-place timestamp/latest restores on the PITR-enabled storage; take a new backup after enabling PITR |
+
+PITR is configured per registered backup storage and requires Medusa `0.32.0` or newer
+from the bundled operator. The provider marks only backups taken while archiving is
+enabled as PITR-capable. The reported recovery window ends at the latest completed
+PITR-capable backup; commitlogs newer than that conservative boundary are not
+advertised by status. Cross-Instance PITR is not yet supported.
 
 ## Installation
 

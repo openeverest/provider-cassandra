@@ -9,6 +9,8 @@ metadata:
   name: cass-backup
 spec:
   medusa:
+    pitr:
+      enabled: true
     storageProperties:
       storageProvider: s3_compatible
       bucketName: cassandra-backups

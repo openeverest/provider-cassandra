@@ -1,0 +1,17 @@
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Restore
+metadata:
+  name: cass-backup-pitr-restore
+spec:
+  instanceRef:
+    name: cass-backup
+  dataSource:
+    type: PointInTime
+    pointInTime:
+      source:
+        instanceRef:
+          name: cass-backup
+        storageRef:
+          name: s3-storage
+      recoveryTarget: date
+      date: "2026-01-01T00:05:00Z"

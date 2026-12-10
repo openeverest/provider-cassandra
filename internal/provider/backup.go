@@ -49,6 +49,11 @@ const (
 	// backupClassName is the BackupClass the provider ships, defined in
 	// definition/backupclasses.
 	backupClassName = "medusa"
+
+	// pitrBackupLabel marks jobs that started while commitlog archiving was
+	// enabled. K8ssandra-operator does not propagate that fact to MedusaBackup
+	// objects, so this label keeps pre-PITR backups out of the reported window.
+	pitrBackupLabel = "backup.provider-cassandra.openeverest.io/pitr"
 )
 
 // buildMedusa configures Medusa on the cluster from the Instance's backup
@@ -78,7 +83,10 @@ func buildMedusa(c *controller.Context) (medusa *medusaapi.MedusaClusterTemplate
 				return nil, false, err
 			}
 			storage.MaxBackupCount = int(retention)
-			return &medusaapi.MedusaClusterTemplate{StorageProperties: storage}, false, nil
+			return &medusaapi.MedusaClusterTemplate{
+				StorageProperties: storage,
+				Pitr:              medusaPITR(c),
+			}, false, nil
 		}
 		c.RejectBackupStorage(s.Name(), err)
 	}
@@ -185,7 +193,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 	}
 
 	job := &medusaapi.MedusaBackupJob{
-		ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: backup.Namespace},
+		ObjectMeta: c.ObjectMeta(backup.Name),
 	}
 	if err := c.Get(job, job.Name); apierrors.IsNotFound(err) {
 		waiting, err := backupBlocker(c)
@@ -200,6 +208,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 	}
 	if _, err := controllerutil.CreateOrUpdate(c.Context(), c.Client(), job, func() error {
 		job.Spec.CassandraDatacenter = dcName
+		markPITRBackup(c, job)
 		return controllerutil.SetControllerReference(backup, job, c.Client().Scheme())
 	}); err != nil {
 		return controller.BackupExecutionStatus{}, err
@@ -313,12 +322,16 @@ func syncScheduledRun(c *controller.Context, backup *backupv1alpha1.Backup) (con
 	// then see that unrelated reference and wrongly conclude the job is
 	// already adopted. Check specifically for a *controller* owner, which
 	// only this method or SyncBackup's on-demand path ever sets.
+	changed := markPITRBackup(c, job)
 	if metav1.GetControllerOf(job) == nil {
 		if err := controllerutil.SetControllerReference(backup, job, c.Client().Scheme()); err != nil {
 			return controller.BackupExecutionStatus{}, fmt.Errorf("adopt MedusaBackupJob %s: %w", job.Name, err)
 		}
+		changed = true
+	}
+	if changed {
 		if err := c.Client().Update(c.Context(), job); err != nil {
-			return controller.BackupExecutionStatus{}, fmt.Errorf("update MedusaBackupJob %s owner: %w", job.Name, err)
+			return controller.BackupExecutionStatus{}, fmt.Errorf("update MedusaBackupJob %s metadata: %w", job.Name, err)
 		}
 	}
 
@@ -362,32 +375,65 @@ func mapBackupJobStatus(job *medusaapi.MedusaBackupJob) controller.BackupExecuti
 // MedusaRestoreJob, and maps its status to an OpenEverest restore execution
 // status.
 func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Restore) (controller.RestoreExecutionStatus, error) {
-	source := restore.Spec.DataSource
-	if source.Backup == nil {
-		return controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStateFailed,
-			Message: "only Backup data sources are supported",
-		}, nil
-	}
-
-	backup := &backupv1alpha1.Backup{}
-	if err := c.Get(backup, source.Backup.BackupRef.Name); err != nil {
-		return controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStateFailed,
-			Message: fmt.Sprintf("source Backup %q not found", source.Backup.BackupRef.Name),
-		}, nil
-	}
-
 	dcName, err := datacenterNameFor(c)
 	if err != nil {
 		return controller.RestoreExecutionStatus{}, err
+	}
+
+	var backupName, targetTimestamp string
+	switch restore.Spec.DataSource.Type {
+	case backupv1alpha1.DataSourceTypeBackup:
+		source := restore.Spec.DataSource.Backup
+		if source == nil || source.BackupRef.Name == "" {
+			return controller.RestoreExecutionStatus{
+				State:   backupv1alpha1.RestoreStateFailed,
+				Message: "Restore dataSource.backup.backupRef is required",
+			}, nil
+		}
+		backup := &backupv1alpha1.Backup{}
+		if err := c.Get(backup, source.BackupRef.Name); err != nil {
+			return controller.RestoreExecutionStatus{
+				State:   backupv1alpha1.RestoreStateFailed,
+				Message: fmt.Sprintf("source Backup %q not found", source.BackupRef.Name),
+			}, nil
+		}
+		backupName = backup.Name
+
+	case backupv1alpha1.DataSourceTypePointInTime:
+		live := &medusaapi.MedusaRestoreJob{}
+		err = c.Get(live, restore.Name)
+		switch {
+		case err == nil && live.Spec.TargetTimestamp != "":
+			// A "latest" restore must remain pinned to the timestamp selected
+			// on its first reconciliation. K8ssandra's admission webhook
+			// deliberately freezes restore specs after they start.
+			targetTimestamp = live.Spec.TargetTimestamp
+		case err == nil, apierrors.IsNotFound(err):
+			var pending *controller.RestoreExecutionStatus
+			targetTimestamp, pending, err = resolvePITRTarget(c, restore)
+			if err != nil {
+				return controller.RestoreExecutionStatus{}, err
+			}
+			if pending != nil {
+				return *pending, nil
+			}
+		default:
+			return controller.RestoreExecutionStatus{}, fmt.Errorf("get MedusaRestoreJob %s: %w", restore.Name, err)
+		}
+
+	default:
+		return controller.RestoreExecutionStatus{
+			State:   backupv1alpha1.RestoreStateFailed,
+			Message: fmt.Sprintf("unsupported dataSource type %q", restore.Spec.DataSource.Type),
+		}, nil
 	}
 
 	job := &medusaapi.MedusaRestoreJob{
 		ObjectMeta: metav1.ObjectMeta{Name: restore.Name, Namespace: restore.Namespace},
 	}
 	if _, err := controllerutil.CreateOrUpdate(c.Context(), c.Client(), job, func() error {
-		job.Spec.Backup = backup.Name
+		job.Spec.Backup = backupName
+		job.Spec.TargetTimestamp = targetTimestamp
 		job.Spec.CassandraDatacenter = dcName
 		return controllerutil.SetControllerReference(restore, job, c.Client().Scheme())
 	}); err != nil {
@@ -404,15 +450,21 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 	}
 
 	switch {
-	case job.Status.Message != "" || len(job.Status.Failed) > 0:
+	case len(job.Status.Failed) > 0:
 		exec.State = backupv1alpha1.RestoreStateFailed
 		exec.Message = job.Status.Message
+	case !job.Status.FinishTime.IsZero() && job.Status.Message != "":
+		finished := job.Status.FinishTime
+		exec.State = backupv1alpha1.RestoreStateFailed
+		exec.Message = job.Status.Message
+		exec.CompletedAt = &finished
 	case !job.Status.FinishTime.IsZero():
 		finished := job.Status.FinishTime
 		exec.State = backupv1alpha1.RestoreStateSucceeded
 		exec.CompletedAt = &finished
 	case !job.Status.StartTime.IsZero():
 		exec.State = backupv1alpha1.RestoreStateRunning
+		exec.Message = job.Status.Message
 	}
 	return exec, nil
 }

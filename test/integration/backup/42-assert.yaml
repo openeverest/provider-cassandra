@@ -1,0 +1,12 @@
+apiVersion: medusa.k8ssandra.io/v1alpha1
+kind: MedusaRestoreJob
+metadata:
+  name: cass-backup-pitr-restore
+  ownerReferences:
+    - apiVersion: backup.openeverest.io/v1alpha1
+      kind: Restore
+      name: cass-backup-pitr-restore
+      controller: true
+spec:
+  targetTimestamp: "2026-01-01T00:05:00Z"
+  cassandraDatacenter: dc1-922e1d38

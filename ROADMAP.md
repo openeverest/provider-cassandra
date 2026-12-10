@@ -29,7 +29,7 @@ A single datacenter with one rack. See [README.md#capabilities](README.md#capabi
 |---|---|
 | Provisioning, horizontal/vertical scaling, storage expansion, version upgrades (4.1, 5.0) | ✅ |
 | Heap sizing (`heapInitialSize`, `heapMaxSize`) | ✅ |
-| Medusa backups: on demand, scheduled, in-place restore, S3-compatible storage only | ✅ |
+| Medusa backups: on demand, scheduled, in-place backup restore and PITR, S3-compatible storage only | ✅ |
 | Retention (`retention`) | ⚠️ `count` only (`time` is rejected); applies to the whole cluster (highest value across schedules), not to each schedule |
 | Monitoring | ✅ the management API's metrics endpoint is published for monitoring extensions |
 | Status | ✅ facts for the Instance conditions (converged, available, problems, operations, desired pods), from the datacenter's conditions and the engine pods |
