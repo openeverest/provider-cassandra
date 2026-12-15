@@ -444,6 +444,20 @@ code generation, and the backup/restore interfaces are documented once for all p
   tests, generated-file verification, Helm lint, and each integration suite on every pull
   request.
 
+### Releasing
+
+1. Run `make bump VERSION=X.Y.Z`. It sets `version` and `appVersion` in the chart's
+   `Chart.yaml` and regenerates, which stamps the release into the provider spec and the
+   BackupClasses the image embeds. Add a row for a new minor series to
+   [Compatibility](#compatibility).
+2. Commit the result through a pull request and merge it.
+3. Tag that commit `vX.Y.Z` and push the tag. A pre-release (`vX.Y.Z-rc.1`) needs its own bump
+   commit.
+
+[build.yaml](.github/workflows/build.yaml) refuses to build an image for a tag whose commit is
+not stamped with it, and [release.yaml](.github/workflows/release.yaml) checks it again before
+publishing the chart and the GitHub release.
+
 ## Troubleshooting
 
 ```bash
