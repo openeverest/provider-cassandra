@@ -49,6 +49,7 @@ lifecycle work is delegated to the operator.
 
 | provider-cassandra | OpenEverest | k8ssandra-operator | Kubernetes |
 |---|---|---|---|
+| `0.3.x` | `2.0.0-alpha.2` | `1.35.x` | `1.32` – `1.34` |
 | `0.2.x` | `2.0.0-alpha.1` | `1.34.x` | `1.32` – `1.34` |
 | `0.1.x` | `2.0.0-dev.1` | `1.34.x` | `1.30` – `1.34` |
 
@@ -95,7 +96,7 @@ The provider chart is published as an OCI artifact on GHCR:
 
 ```bash
 helm install provider-cassandra oci://ghcr.io/openeverest/charts/provider-cassandra \
-  --version 0.2.0 \
+  --version 0.3.0 \
   --namespace everest-system
 ```
 
@@ -152,7 +153,7 @@ Upgrade and uninstall:
 
 ```bash
 helm upgrade provider-cassandra oci://ghcr.io/openeverest/charts/provider-cassandra \
-  --version 0.2.0 --namespace everest-system
+  --version 0.3.0 --namespace everest-system
 helm uninstall provider-cassandra --namespace everest-system
 ```
 
