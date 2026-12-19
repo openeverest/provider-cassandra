@@ -1,7 +1,8 @@
 # Tiltfile for developing provider-cassandra.
 #
-# Installs the latest released OpenEverest v2 core, then builds and deploys this
-# provider with live-reload. You do NOT need a local checkout of the core.
+# Installs the OpenEverest v2 core release go.mod requires, then builds and
+# deploys this provider with live-reload. You do NOT need a local checkout of
+# the core.
 #
 # Usage:
 #   make dev-up            # create the k3d cluster and run `tilt up`
@@ -36,10 +37,20 @@ if os.path.exists(local_env_file):
 # the core from source in a separate Tilt instance.
 install_openeverest = str2bool(os.getenv('INSTALL_OPENEVEREST', 'true'))
 
-# Released OpenEverest core version to install: the one this provider supports
-# (see the README's compatibility table). Empty means Helm's latest stable,
-# which skips pre-releases.
-openeverest_version = os.getenv('OPENEVEREST_VERSION', '2.0.0-alpha.1')
+# OpenEverest core chart version to install: the release go.mod requires (see
+# the README's compatibility table). Keep it an exact version. Left empty, Helm
+# installs the latest stable release, v1, whose CRDs a v2 provider cannot use.
+# A range such as `>=2.0.0-0 <3.0.0` picks the wrong one: SemVer sorts
+# pre-release labels alphabetically, so 2.0.0-dev.4 ranks above 2.0.0-alpha.2.
+# Move this together with the core version in go.mod.
+#
+# While go.mod requires a commit of core main whose contract has changed since
+# the last release (the chart's stamp is then a development value, such as
+# 2.0.0-alpha.2.next), no released core serves this provider: the chart
+# refuses to install on it, and the provider would stay unready. Run the core
+# from that commit instead, with INSTALL_OPENEVEREST=false (`make openeverest-ref`
+# prints it).
+openeverest_version = os.getenv('OPENEVEREST_VERSION', '2.0.0-alpha.2')
 
 # Helm repository that hosts the OpenEverest core chart.
 openeverest_helm_repo = os.getenv(
