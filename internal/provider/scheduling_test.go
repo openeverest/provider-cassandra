@@ -14,9 +14,9 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/utils/ptr"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
 )
@@ -121,9 +121,9 @@ func TestApplyScheduling(t *testing.T) {
 			wantRacks: []cassdcapi.Rack{{Name: defaultRack, Affinity: &corev1.Affinity{PodAntiAffinity: preferSeparate}}},
 		},
 		{
-			name:     "the default holds after creation",
-			existing: created,
-			wantSoft: ptr.To(true),
+			name:      "the default holds after creation",
+			existing:  created,
+			wantSoft:  ptr.To(true),
 			wantRacks: []cassdcapi.Rack{{Name: defaultRack, Affinity: &corev1.Affinity{PodAntiAffinity: preferSeparate}}},
 		},
 		{

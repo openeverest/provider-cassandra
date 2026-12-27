@@ -26,13 +26,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	s3class "github.com/openeverest/openeverest/v2/backupstorageclasses/s3"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/definition/backupclasses"
 	"github.com/openeverest/provider-cassandra/internal/common"
+	"github.com/openeverest/provider-cassandra/internal/openeverestcompat"
 )
 
 // Compile-time interface checks.
@@ -104,7 +105,7 @@ func buildMedusa(c *controller.Context) (medusa *medusaapi.MedusaClusterTemplate
 // medusaStorage renders a backup storage into Medusa's storage properties,
 // and returns the credentials Medusa must be given.
 func medusaStorage(c *controller.Context, s controller.ResolvedBackupStorage) (medusaapi.Storage, s3class.Credentials, error) {
-	s3, creds, err := c.BackupStorageS3(s.Storage)
+	s3, creds, err := openeverestcompat.BackupStorageS3(c, s.Storage)
 	if err != nil {
 		return medusaapi.Storage{}, s3class.Credentials{}, err
 	}
