@@ -94,7 +94,7 @@ func maxRetentionCopies(schedules []corev1alpha1.InstanceBackupSchedule) (int32,
 		if s.Retention.Type != corev1alpha1.BackupScheduleRetentionTypeCount {
 			return 0, &controller.BackupConfigError{
 				Reason:  "RetentionTypeUnsupported",
-				Message: fmt.Sprintf("schedule %q: %s retention is not supported by Medusa, use count", s.Name, s.Retention.Type),
+				Message: fmt.Sprintf("schedule %q: %s retention is not supported by Medusa, use Count", s.Name, s.Retention.Type),
 			}
 		}
 		if count := ptr.Deref(s.Retention.Count, 0); s.Enabled && count > max {

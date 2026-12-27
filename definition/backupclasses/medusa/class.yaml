@@ -10,7 +10,8 @@
 #     auth modes, the parameters it supports (parametersSchema narrows the
 #     storage class's schema) and the spec.tls settings it honours (tls).
 #     Required.
-#   providerManaged.supportsPITR: advertise PITR capability to Restore validation.
+#   providerManaged.pitr: Supported advertises PITR capability to Restore
+#     validation (None, or omitted, means no PITR).
 #   providerManaged.limits: caps the runtime enforces against Instance.spec.backup.
 #     maxStorages, maxPITREnabledStorages, maxSchedulesPerStorage — unset means unlimited.
 #   providerManaged.pitrParametersSchema.openAPIV3Schema: Go type name (in this
@@ -39,8 +40,8 @@ providerManaged:
     limits:
         maxStorages: 1
         maxPITREnabledStorages: 1
+    pitr: Supported
     pitrParametersSchema:
         openAPIV3Schema: MedusaPITRParameters
-    supportsPITR: true
 restoreParametersSchema:
     openAPIV3Schema: MedusaRestoreParameters

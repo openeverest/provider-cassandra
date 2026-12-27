@@ -39,7 +39,7 @@ func TestShippedBackupClasses(t *testing.T) {
 	assert.Equal(t, backupClassName, class.Name)
 	assert.Equal(t, p.Name(), class.Spec.ExecutorProvider())
 	require.NotNil(t, class.Spec.ProviderManaged)
-	assert.True(t, class.Spec.ProviderManaged.SupportsPITR)
+	assert.Equal(t, backupv1alpha1.BackupCapabilitySupported, class.Spec.ProviderManaged.PITR)
 	require.NotNil(t, class.Spec.ProviderManaged.Limits)
 	require.NotNil(t, class.Spec.ProviderManaged.Limits.MaxPITREnabledStorages)
 	assert.EqualValues(t, 1, *class.Spec.ProviderManaged.Limits.MaxPITREnabledStorages)

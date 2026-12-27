@@ -64,6 +64,7 @@ spec:
     limits:
       maxPITREnabledStorages: 1
       maxStorages: 1
+    pitr: Supported
     pitrParametersSchema:
       openAPIV3Schema:
         description: |-
@@ -73,7 +74,6 @@ spec:
         type: object
     providerRef:
       name: cassandra
-    supportsPITR: true
   restoreParametersSchema:
     openAPIV3Schema:
       description: |-

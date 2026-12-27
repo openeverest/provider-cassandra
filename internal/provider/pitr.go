@@ -100,7 +100,7 @@ func resolvePITRTarget(
 		if pitr.Date == nil {
 			return "", &controller.RestoreExecutionStatus{
 				State:   backupv1alpha1.RestoreStateFailed,
-				Message: "Restore dataSource.pointInTime.date is required when recoveryTarget is \"date\"",
+				Message: "Restore dataSource.pointInTime.date is required when recoveryTarget is \"Date\"",
 			}, nil
 		}
 		return pitr.Date.UTC().Format(time.RFC3339Nano), nil, nil
