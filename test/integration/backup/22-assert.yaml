@@ -4,7 +4,7 @@ metadata:
   name: cass-backup-manual
   labels:
     app.kubernetes.io/instance: cass-backup
-    backup.provider-cassandra.openeverest.io/pitr: "true"
+    cassandra.providers.openeverest.io/pitr: "true"
   ownerReferences:
     - apiVersion: backup.openeverest.io/v1alpha1
       kind: Backup

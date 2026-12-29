@@ -41,7 +41,7 @@ flowchart LR
     P -->|status, endpoints,<br/>credentials| I
 ```
 
-The provider watches `Instance` resources whose `spec.providerRef.name` is `provider-cassandra`,
+The provider watches `Instance` resources whose `spec.providerRef.name` is `cassandra`,
 and reports workload health back onto `Instance.status`. It never manages pods directly — all
 lifecycle work is delegated to the operator.
 
@@ -166,7 +166,7 @@ Uninstalling the chart does **not** delete running `Instance` resources or their
 Verify that the provider registered itself:
 
 ```bash
-kubectl get providers.core.openeverest.io provider-cassandra
+kubectl get providers.core.openeverest.io cassandra
 ```
 
 Create an instance:
@@ -178,7 +178,7 @@ metadata:
   name: my-instance
 spec:
   providerRef:
-    name: provider-cassandra
+    name: cassandra
   version: "5.0"
   topology:
     type: singleDatacenter
@@ -382,7 +382,7 @@ the target version — upgrade the provider chart first.
 - **Chart values:** [charts/provider-cassandra/values.yaml](charts/provider-cassandra/values.yaml)
 - **Instance parameters:** per-component and per-topology `parameters` schemas, defined under
   [definition/](definition/) and published on the `Provider` resource
-  (`kubectl get provider provider-cassandra -o yaml`). The provider rejects an Instance that
+  (`kubectl get provider cassandra -o yaml`). The provider rejects an Instance that
   does not match them, and the UI checks the form against them as you type.
 
 The technology-specific knobs worth knowing about:
@@ -468,8 +468,8 @@ kubectl logs -n everest-system deploy/provider-cassandra -f
 |---|---|
 | `Instance` stuck in `Creating` | `kubectl describe instance <name>` conditions, then the provider logs |
 | No `Provider` resource in the cluster | Is the chart installed? Check the provider deployment logs |
-| `Instance` ignored entirely | `spec.providerRef.name` must be `provider-cassandra` |
-| New provider pod running but never `Ready` | It waits until the installed OpenEverest supports this build: the Warning Event in `kubectl describe provider provider-cassandra` says why |
+| `Instance` ignored entirely | `spec.providerRef.name` must be `cassandra` |
+| New provider pod running but never `Ready` | It waits until the installed OpenEverest supports this build: the Warning Event in `kubectl describe provider cassandra` says why |
 | `K8ssandraCluster` created but not reconciled | Confirm the operator is running and cluster-scoped, and that cert-manager is installed |
 | `K8ssandraCluster` created but no pods | Inspect the `K8ssandraCluster` / `CassandraDatacenter` status — the failure is upstream in the operator |
 | Readiness probe `500` right after start | Normal during Cassandra's first boot; wait for the `CassandraDatacenter` to reach `Ready` |

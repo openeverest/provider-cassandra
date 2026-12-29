@@ -21,10 +21,10 @@ spec:
         - AccessKey
   providerManaged:
     providerRef:
-      name: provider-cassandra
+      name: cassandra
 status:
   (conditions[?type == 'Accepted']):
     - status: 'True'
   providers:
-    - name: provider-cassandra
+    - name: cassandra
       compatibility: Compatible

@@ -42,9 +42,9 @@ const (
 	// metadata onto the MedusaBackupJob it creates per run, only datacenter
 	// labels, so the schedule object -- not the job -- is where this lives.
 	scheduleInstanceLabel = "app.kubernetes.io/instance"
-	scheduleNameLabel     = "backup.provider-cassandra.openeverest.io/schedule"
-	scheduleStorageLabel  = "backup.provider-cassandra.openeverest.io/storage"
-	scheduleClassLabel    = "backup.provider-cassandra.openeverest.io/class"
+	scheduleNameLabel     = "cassandra.providers.openeverest.io/schedule"
+	scheduleStorageLabel  = "cassandra.providers.openeverest.io/storage"
+	scheduleClassLabel    = "cassandra.providers.openeverest.io/class"
 
 	// MedusaBackupScheduleSpec.OperationType values. Distinct from (and not
 	// to be confused with) medusaapi.OperationType, which is the enum for

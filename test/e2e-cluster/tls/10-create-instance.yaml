@@ -5,7 +5,7 @@ metadata:
   name: cass-tls
 spec:
   providerRef:
-    name: provider-cassandra
+    name: cassandra
   version: "5.0"
   components:
     engine:

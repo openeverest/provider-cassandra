@@ -4,7 +4,7 @@ metadata:
   name: test-cass-admission
 spec:
   providerRef:
-    name: provider-cassandra
+    name: cassandra
   components:
     engine:
       type: cassandra
