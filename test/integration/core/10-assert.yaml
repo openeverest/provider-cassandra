@@ -11,7 +11,7 @@ spec:
         labels:
           core.openeverest.io/component: engine
           core.openeverest.io/instance: cass-core
-          core.openeverest.io/provider: provider-cassandra
+          core.openeverest.io/provider: cassandra
     serverType: cassandra
     # Monitoring extensions scrape the published endpoint: no ServiceMonitor.
     (telemetry == null): true
@@ -38,7 +38,7 @@ spec:
                     matchLabels:
                       core.openeverest.io/component: engine
                       core.openeverest.io/instance: cass-core
-                      core.openeverest.io/provider: provider-cassandra
+                      core.openeverest.io/provider: cassandra
     storageConfig:
       cassandraDataVolumeClaimSpec:
         accessModes:

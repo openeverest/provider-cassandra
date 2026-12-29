@@ -19,7 +19,7 @@ metadata:
   name: sched-0281f9dd-1767225600
   labels:
     app.kubernetes.io/instance: cass-backup
-    backup.provider-cassandra.openeverest.io/pitr: "true"
+    cassandra.providers.openeverest.io/pitr: "true"
   ownerReferences:
     - apiVersion: backup.openeverest.io/v1alpha1
       kind: Backup

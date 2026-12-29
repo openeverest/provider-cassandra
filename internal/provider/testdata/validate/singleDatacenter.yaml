@@ -4,7 +4,7 @@ metadata:
   name: orders
 spec:
   providerRef:
-    name: provider-cassandra
+    name: cassandra
   topology:
     type: singleDatacenter
   components:

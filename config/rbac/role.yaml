@@ -173,7 +173,7 @@ rules:
 - apiGroups:
   - core.openeverest.io
   resourceNames:
-  - provider-cassandra
+  - cassandra
   resources:
   - providers/status
   verbs:

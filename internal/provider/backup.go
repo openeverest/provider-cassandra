@@ -53,7 +53,7 @@ const (
 	// pitrBackupLabel marks jobs that started while commitlog archiving was
 	// enabled. K8ssandra-operator does not propagate that fact to MedusaBackup
 	// objects, so this label keeps pre-PITR backups out of the reported window.
-	pitrBackupLabel = "backup.provider-cassandra.openeverest.io/pitr"
+	pitrBackupLabel = "cassandra.providers.openeverest.io/pitr"
 )
 
 // buildMedusa configures Medusa on the cluster from the Instance's backup

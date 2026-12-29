@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/component: preset
 spec:
   providerRef:
-    name: provider-cassandra
+    name: cassandra
   version: "5.0"
   topology:
     type: singleDatacenter

@@ -42,9 +42,9 @@ metadata:
   name: sched-0281f9dd
   labels:
     app.kubernetes.io/instance: cass-backup
-    backup.provider-cassandra.openeverest.io/schedule: hourly
-    backup.provider-cassandra.openeverest.io/storage: s3-storage
-    backup.provider-cassandra.openeverest.io/class: medusa
+    cassandra.providers.openeverest.io/schedule: hourly
+    cassandra.providers.openeverest.io/storage: s3-storage
+    cassandra.providers.openeverest.io/class: medusa
 spec:
   cronSchedule: "0 * * * *"
   operationType: backup

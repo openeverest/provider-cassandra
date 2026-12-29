@@ -14,7 +14,7 @@ components:
         parametersSchema: CassandraParameters
     repair:
         type: reaper
-name: provider-cassandra
+name: cassandra
 
 # Component types: the kind of the software each type runs, published as
 # Provider.spec.componentTypes.<type>.kind and matched by monitoring classes

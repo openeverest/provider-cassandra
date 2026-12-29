@@ -3,7 +3,7 @@ package common
 
 const (
 	// ProviderName is the canonical name of this provider.
-	ProviderName = "provider-cassandra"
+	ProviderName = "cassandra"
 
 	// ProviderShortName is used in connection details and resource labels.
 	ProviderShortName = "cassandra"

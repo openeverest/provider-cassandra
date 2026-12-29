@@ -4,7 +4,7 @@ metadata:
   name: cass-core
 spec:
   providerRef:
-    name: provider-cassandra
+    name: cassandra
   version: "4.1"
   topology:
     type: singleDatacenter

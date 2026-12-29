@@ -11,5 +11,5 @@ kind: ValidatingWebhookConfiguration
 metadata:
   name: provider-cassandra.openeverest.io
 webhooks:
-  - name: instances.provider-cassandra.openeverest.io
+  - name: instances.cassandra.openeverest.io
     failurePolicy: Ignore

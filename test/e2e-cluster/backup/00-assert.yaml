@@ -8,5 +8,5 @@ status:
   (conditions[?type == 'Accepted']):
     - status: 'True'
   providers:
-    - name: provider-cassandra
+    - name: cassandra
       compatibility: Compatible

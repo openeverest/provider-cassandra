@@ -4,7 +4,7 @@ metadata:
   name: cass-backup
 spec:
   providerRef:
-    name: provider-cassandra
+    name: cassandra
   backup:
     enabled: true
     classRef:

@@ -117,7 +117,7 @@ affinity: {}
 
 provider:
   # -- The name to register for the Provider custom resource
-  name: provider-cassandra
+  name: cassandra
   # -- Short provider identifier, used as the prefix of preset names
   # (e.g. 'cassandra-singledatacenter').
   shortName: cassandra
