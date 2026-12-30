@@ -23,7 +23,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-cassandra/definition"
 )
@@ -51,7 +51,7 @@ func ownSecretNames(instance string) []string {
 }
 
 // validateTLS checks the TLS parameters of the Instance alone.
-func validateTLS(in *corev1alpha1.Instance) field.ErrorList {
+func validateTLS(in *oecorev1.Instance) field.ErrorList {
 	params, err := instanceTLS(in)
 	if err != nil {
 		return field.ErrorList{field.Invalid(field.NewPath("spec", "parameters"), field.OmitValueType{}, err.Error())}
@@ -143,7 +143,7 @@ func internalCertificateSource(params definition.TLSParameters) string {
 // with: TLS stays on, and the certificates keep their sources. A new
 // certificate source would need every node to trust both CAs while the pods
 // restart, which the provider does not stage.
-func validateTLSTransition(in, old *corev1alpha1.Instance) (field.ErrorList, []string) {
+func validateTLSTransition(in, old *oecorev1.Instance) (field.ErrorList, []string) {
 	if old == nil {
 		return nil, nil
 	}

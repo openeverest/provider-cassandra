@@ -22,9 +22,9 @@ import (
 	"github.com/stretchr/testify/require"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	s3class "github.com/openeverest/openeverest/v2/backupstorageclasses/s3"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/definition/backupclasses"
 )
@@ -39,7 +39,7 @@ func TestShippedBackupClasses(t *testing.T) {
 	assert.Equal(t, backupClassName, class.Name)
 	assert.Equal(t, p.Name(), class.Spec.ExecutorProvider())
 	require.NotNil(t, class.Spec.ProviderManaged)
-	assert.True(t, class.Spec.ProviderManaged.SupportsPITR)
+	assert.Equal(t, backupv1.BackupCapabilitySupported, class.Spec.ProviderManaged.PITR)
 	require.NotNil(t, class.Spec.ProviderManaged.Limits)
 	require.NotNil(t, class.Spec.ProviderManaged.Limits.MaxPITREnabledStorages)
 	assert.EqualValues(t, 1, *class.Spec.ProviderManaged.Limits.MaxPITREnabledStorages)
@@ -50,9 +50,9 @@ func TestShippedBackupClasses(t *testing.T) {
 	assert.Contains(t, entry.ParametersSchema.OpenAPIV3Schema.Properties["implementation"].Enum,
 		apiextensionsv1.JSON{Raw: []byte(`"gcs"`)}, "Medusa writes to GCS as s3_compatible",
 	)
-	assert.Equal(t, &backupv1alpha1.BackupStorageTLSSupport{
-		CustomCA:           backupv1alpha1.TLSOptionNone,
-		InsecureSkipVerify: backupv1alpha1.TLSOptionSupported,
+	assert.Equal(t, &backupv1.BackupStorageTLSSupport{
+		CustomCA:           backupv1.TLSOptionNone,
+		InsecureSkipVerify: backupv1.TLSOptionSupported,
 	}, entry.TLS)
 	assert.Equal(t, controller.TLSSupport{CustomCA: false, SkipVerify: true}, backupclasses.TLSSupport(backupClassName, s3class.ClassName))
 

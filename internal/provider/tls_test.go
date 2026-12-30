@@ -40,8 +40,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/definition"
 	"github.com/openeverest/provider-cassandra/internal/common"
@@ -104,14 +104,14 @@ func (ca testCA) secret(t *testing.T, name string, usages ...x509.ExtKeyUsage) *
 
 var bothUsages = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}
 
-func tlsInstance(t *testing.T, params *definition.TLSParameters) *corev1alpha1.Instance {
+func tlsInstance(t *testing.T, params *definition.TLSParameters) *oecorev1.Instance {
 	t.Helper()
-	return withTLS(t, newTestInstance(map[string]corev1alpha1.ComponentSpec{
+	return withTLS(t, newTestInstance(map[string]oecorev1.ComponentSpec{
 		common.ComponentEngine: {Type: common.ComponentTypeCassandra, Image: "k8ssandra/cass-management-api:5.0.4-ubi", Replicas: ptrInt32(3)},
 	}, nil), params)
 }
 
-func withTLS(t *testing.T, in *corev1alpha1.Instance, params *definition.TLSParameters) *corev1alpha1.Instance {
+func withTLS(t *testing.T, in *oecorev1.Instance, params *definition.TLSParameters) *oecorev1.Instance {
 	t.Helper()
 	if params != nil {
 		raw, err := json.Marshal(definition.Parameters{TLS: params})
@@ -123,7 +123,7 @@ func withTLS(t *testing.T, in *corev1alpha1.Instance, params *definition.TLSPara
 
 func ptrInt32(v int32) *int32 { return &v }
 
-func resync(c *controller.Context, in *corev1alpha1.Instance) *controller.Context {
+func resync(c *controller.Context, in *oecorev1.Instance) *controller.Context {
 	return controller.NewContext(context.Background(), c.Client(), in, common.ProviderName)
 }
 
@@ -351,7 +351,7 @@ func TestSyncTLSClientsWithMedusaWaitForApproval(t *testing.T) {
 	assert.Equal(t, controller.MaintenanceDowntime, pending[0].Severity)
 	assert.Contains(t, tlsRolloutMessage(held, kc), "waits for maintenance approval")
 
-	in.Spec.Maintenance = &corev1alpha1.MaintenanceSpec{Approved: clientTLSToken}
+	in.Spec.Maintenance = &oecorev1.MaintenanceSpec{Approved: clientTLSToken}
 	require.NoError(t, p.Sync(resync(c, in)))
 	kc = getCluster(t, c)
 	assert.True(t, clientEncryptionEnabled(kc.Spec.Cassandra))

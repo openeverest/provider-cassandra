@@ -25,17 +25,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
-func pitrInstance() *corev1alpha1.Instance {
-	instance := uidBackupInstance([]corev1alpha1.InstanceBackupSchedule{{
+func pitrInstance() *oecorev1.Instance {
+	instance := uidBackupInstance([]oecorev1.InstanceBackupSchedule{{
 		Name: "daily", Enabled: true, Cron: "0 2 * * *",
 	}})
-	instance.Spec.Backup.Storages[0].PITR = &corev1alpha1.InstanceBackupStoragePITR{Enabled: true}
+	instance.Spec.Backup.Storages[0].PITR = &oecorev1.InstanceBackupStoragePITR{Enabled: true}
 	return instance
 }
 
@@ -119,7 +119,7 @@ func TestPITRStatus(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, statuses, 1)
 		require.NotNil(t, statuses[0].PITR)
-		assert.Equal(t, corev1alpha1.PITRStateAvailable, statuses[0].PITR.State)
+		assert.Equal(t, oecorev1.PITRStateAvailable, statuses[0].PITR.State)
 		assert.True(t, first.Equal(statuses[0].PITR.EarliestRestorableTime))
 		assert.True(t, second.Equal(statuses[0].PITR.LatestRestorableTime))
 	})
@@ -130,7 +130,7 @@ func TestPITRStatus(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, statuses, 1)
 		require.NotNil(t, statuses[0].PITR)
-		assert.Equal(t, corev1alpha1.PITRStateUnavailable, statuses[0].PITR.State)
+		assert.Equal(t, oecorev1.PITRStateUnavailable, statuses[0].PITR.State)
 		assert.Equal(t, pitrReasonNoBackup, statuses[0].PITR.Reason)
 	})
 }
@@ -139,16 +139,16 @@ func TestResolvePITRTarget(t *testing.T) {
 	t.Parallel()
 
 	date := metav1.NewTime(time.Date(2026, 12, 5, 12, 30, 15, 123000000, time.UTC))
-	restore := &backupv1alpha1.Restore{
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: "test-instance"},
-			DataSource: backupv1alpha1.DataSource{
-				Type: backupv1alpha1.DataSourceTypePointInTime,
-				PointInTime: &backupv1alpha1.DataSourcePointInTime{
-					Source: backupv1alpha1.StreamSource{
-						StorageRef: commonv1alpha1.ObjectRef{Name: "my-storage"},
+	restore := &backupv1.Restore{
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: "test-instance"},
+			DataSource: backupv1.DataSource{
+				Type: backupv1.DataSourceTypePointInTime,
+				PointInTime: &backupv1.DataSourcePointInTime{
+					Source: backupv1.StreamSource{
+						StorageRef: commonv1.ObjectRef{Name: "my-storage"},
 					},
-					RecoveryTarget: backupv1alpha1.RecoveryTargetDate,
+					RecoveryTarget: backupv1.RecoveryTargetDate,
 					Date:           &date,
 				},
 			},
@@ -180,7 +180,7 @@ func TestResolvePITRTarget(t *testing.T) {
 			Status: medusaapi.MedusaBackupJobStatus{FinishTime: latest},
 		}
 		latestRestore := restore.DeepCopy()
-		latestRestore.Spec.DataSource.PointInTime.RecoveryTarget = backupv1alpha1.RecoveryTargetLatest
+		latestRestore.Spec.DataSource.PointInTime.RecoveryTarget = backupv1.RecoveryTargetLatest
 		latestRestore.Spec.DataSource.PointInTime.Date = nil
 
 		target, pending, err := resolvePITRTarget(fakeClientContext(instance, job), latestRestore)
@@ -192,12 +192,12 @@ func TestResolvePITRTarget(t *testing.T) {
 	t.Run("rejects a foreign backup stream", func(t *testing.T) {
 		t.Parallel()
 		foreign := restore.DeepCopy()
-		foreign.Spec.DataSource.PointInTime.Source.InstanceRef = &commonv1alpha1.ObjectRef{Name: "other-instance"}
+		foreign.Spec.DataSource.PointInTime.Source.InstanceRef = &commonv1.ObjectRef{Name: "other-instance"}
 
 		_, pending, err := resolvePITRTarget(fakeClientContext(pitrInstance()), foreign)
 		require.NoError(t, err)
 		require.NotNil(t, pending)
-		assert.Equal(t, backupv1alpha1.RestoreStateFailed, pending.State)
+		assert.Equal(t, backupv1.RestoreStateFailed, pending.State)
 	})
 }
 
@@ -205,15 +205,15 @@ func TestSyncRestorePITR(t *testing.T) {
 	t.Parallel()
 
 	date := metav1.NewTime(time.Date(2026, 12, 5, 12, 30, 0, 0, time.UTC))
-	restore := &backupv1alpha1.Restore{
+	restore := &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: "restore-pitr", Namespace: "default"},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: "test-instance"},
-			DataSource: backupv1alpha1.DataSource{
-				Type: backupv1alpha1.DataSourceTypePointInTime,
-				PointInTime: &backupv1alpha1.DataSourcePointInTime{
-					Source:         backupv1alpha1.StreamSource{StorageRef: commonv1alpha1.ObjectRef{Name: "my-storage"}},
-					RecoveryTarget: backupv1alpha1.RecoveryTargetDate,
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: "test-instance"},
+			DataSource: backupv1.DataSource{
+				Type: backupv1.DataSourceTypePointInTime,
+				PointInTime: &backupv1.DataSourcePointInTime{
+					Source:         backupv1.StreamSource{StorageRef: commonv1.ObjectRef{Name: "my-storage"}},
+					RecoveryTarget: backupv1.RecoveryTargetDate,
 					Date:           &date,
 				},
 			},
@@ -223,7 +223,7 @@ func TestSyncRestorePITR(t *testing.T) {
 
 	exec, err := New().SyncRestore(c, restore)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.RestoreStatePending, exec.State)
+	assert.Equal(t, backupv1.RestoreStatePending, exec.State)
 	job := &medusaapi.MedusaRestoreJob{}
 	require.NoError(t, c.Get(job, restore.Name))
 	assert.Empty(t, job.Spec.Backup)
@@ -232,7 +232,7 @@ func TestSyncRestorePITR(t *testing.T) {
 
 	// Once a latest restore has selected a timestamp, later backups must not
 	// mutate the operator's immutable restore spec.
-	restore.Spec.DataSource.PointInTime.RecoveryTarget = backupv1alpha1.RecoveryTargetLatest
+	restore.Spec.DataSource.PointInTime.RecoveryTarget = backupv1.RecoveryTargetLatest
 	restore.Spec.DataSource.PointInTime.Date = nil
 	_, err = New().SyncRestore(c, restore)
 	require.NoError(t, err)
@@ -247,7 +247,7 @@ func TestSyncRestorePITR(t *testing.T) {
 	require.NoError(t, c.Client().Update(c.Context(), job))
 	exec, err = New().SyncRestore(c, restore)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.RestoreStateRunning, exec.State)
+	assert.Equal(t, backupv1.RestoreStateRunning, exec.State)
 	assert.Equal(t, job.Status.Message, exec.Message)
 
 	job = &medusaapi.MedusaRestoreJob{}
@@ -257,7 +257,7 @@ func TestSyncRestorePITR(t *testing.T) {
 	require.NoError(t, c.Client().Update(c.Context(), job))
 	exec, err = New().SyncRestore(c, restore)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.RestoreStateFailed, exec.State)
+	assert.Equal(t, backupv1.RestoreStateFailed, exec.State)
 	assert.NotNil(t, exec.CompletedAt)
 }
 

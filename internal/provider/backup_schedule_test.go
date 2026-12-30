@@ -30,10 +30,10 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
 )
@@ -75,15 +75,15 @@ func TestMedusaScheduleName(t *testing.T) {
 	})
 }
 
-func countRetention(n int32) *corev1alpha1.BackupScheduleRetention {
-	return &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeCount, Count: ptr.To(n)}
+func countRetention(n int32) *oecorev1.BackupScheduleRetention {
+	return &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeCount, Count: ptr.To(n)}
 }
 
 func TestMaxRetentionCopies(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
-		schedules []corev1alpha1.InstanceBackupSchedule
+		schedules []oecorev1.InstanceBackupSchedule
 		want      int32
 		wantErr   bool
 	}{
@@ -92,25 +92,25 @@ func TestMaxRetentionCopies(t *testing.T) {
 			want:      0,
 		},
 		"unset retention keeps all": {
-			schedules: []corev1alpha1.InstanceBackupSchedule{
+			schedules: []oecorev1.InstanceBackupSchedule{
 				{Name: "daily", Enabled: true},
 			},
 			want: 0,
 		},
 		"disabled schedule is ignored": {
-			schedules: []corev1alpha1.InstanceBackupSchedule{
+			schedules: []oecorev1.InstanceBackupSchedule{
 				{Name: "daily", Enabled: false, Retention: countRetention(10)},
 			},
 			want: 0,
 		},
 		"single enabled schedule": {
-			schedules: []corev1alpha1.InstanceBackupSchedule{
+			schedules: []oecorev1.InstanceBackupSchedule{
 				{Name: "daily", Enabled: true, Retention: countRetention(5)},
 			},
 			want: 5,
 		},
 		"largest among multiple enabled schedules wins": {
-			schedules: []corev1alpha1.InstanceBackupSchedule{
+			schedules: []oecorev1.InstanceBackupSchedule{
 				{Name: "daily", Enabled: true, Retention: countRetention(5)},
 				{Name: "weekly", Enabled: true, Retention: countRetention(12)},
 				{Name: "disabled", Enabled: false, Retention: countRetention(99)},
@@ -118,9 +118,9 @@ func TestMaxRetentionCopies(t *testing.T) {
 			want: 12,
 		},
 		"time retention is rejected": {
-			schedules: []corev1alpha1.InstanceBackupSchedule{
-				{Name: "daily", Enabled: true, Retention: &corev1alpha1.BackupScheduleRetention{
-					Type:     corev1alpha1.BackupScheduleRetentionTypeTime,
+			schedules: []oecorev1.InstanceBackupSchedule{
+				{Name: "daily", Enabled: true, Retention: &oecorev1.BackupScheduleRetention{
+					Type:     oecorev1.BackupScheduleRetentionTypeTime,
 					Duration: "30d",
 				}},
 			},
@@ -147,15 +147,15 @@ func TestMaxRetentionCopies(t *testing.T) {
 
 // backupInstance builds an Instance with a single-storage backup spec
 // carrying the given schedules, for SyncScheduledBackups tests.
-func backupInstance(schedules []corev1alpha1.InstanceBackupSchedule) *corev1alpha1.Instance {
-	instance := newTestInstance(map[string]corev1alpha1.ComponentSpec{
+func backupInstance(schedules []oecorev1.InstanceBackupSchedule) *oecorev1.Instance {
+	instance := newTestInstance(map[string]oecorev1.ComponentSpec{
 		common.ComponentEngine: {Type: common.ComponentTypeCassandra},
 	}, nil)
-	instance.Spec.Backup = &corev1alpha1.InstanceBackupSpec{
+	instance.Spec.Backup = &oecorev1.InstanceBackupSpec{
 		Enabled:  true,
-		ClassRef: commonv1alpha1.ObjectRef{Name: "medusa"},
-		Storages: []corev1alpha1.InstanceBackupStorage{
-			{StorageRef: commonv1alpha1.ObjectRef{Name: "my-storage"}, Schedules: schedules},
+		ClassRef: commonv1.ObjectRef{Name: "medusa"},
+		Storages: []oecorev1.InstanceBackupStorage{
+			{StorageRef: commonv1.ObjectRef{Name: "my-storage"}, Schedules: schedules},
 		},
 	}
 	return instance
@@ -166,7 +166,7 @@ func TestSyncScheduledBackups(t *testing.T) {
 
 	t.Run("creates a MedusaBackupSchedule per enabled schedule and a purge schedule when retention is set", func(t *testing.T) {
 		t.Parallel()
-		instance := backupInstance([]corev1alpha1.InstanceBackupSchedule{
+		instance := backupInstance([]oecorev1.InstanceBackupSchedule{
 			{Name: "daily", Enabled: true, Cron: "0 2 * * *", Retention: countRetention(7)},
 		})
 		c := fakeClientContext(instance)
@@ -193,7 +193,7 @@ func TestSyncScheduledBackups(t *testing.T) {
 
 	t.Run("no purge schedule when no schedule requests retention", func(t *testing.T) {
 		t.Parallel()
-		instance := backupInstance([]corev1alpha1.InstanceBackupSchedule{
+		instance := backupInstance([]oecorev1.InstanceBackupSchedule{
 			{Name: "daily", Enabled: true, Cron: "0 2 * * *"},
 		})
 		c := fakeClientContext(instance)
@@ -209,7 +209,7 @@ func TestSyncScheduledBackups(t *testing.T) {
 
 	t.Run("removing a schedule from spec prunes its MedusaBackupSchedule", func(t *testing.T) {
 		t.Parallel()
-		instance := backupInstance([]corev1alpha1.InstanceBackupSchedule{
+		instance := backupInstance([]oecorev1.InstanceBackupSchedule{
 			{Name: "daily", Enabled: true, Cron: "0 2 * * *"},
 			{Name: "weekly", Enabled: true, Cron: "0 3 * * 0"},
 		})
@@ -233,7 +233,7 @@ func TestSyncScheduledBackups(t *testing.T) {
 
 	t.Run("disabling backups prunes all schedules and the purge schedule", func(t *testing.T) {
 		t.Parallel()
-		instance := backupInstance([]corev1alpha1.InstanceBackupSchedule{
+		instance := backupInstance([]oecorev1.InstanceBackupSchedule{
 			{Name: "daily", Enabled: true, Cron: "0 2 * * *", Retention: countRetention(3)},
 		})
 		c := fakeClientContext(instance)
@@ -272,7 +272,7 @@ func TestMirror(t *testing.T) {
 				Namespace: instance.Namespace,
 				OwnerReferences: []metav1.OwnerReference{
 					{
-						APIVersion: "backup.openeverest.io/v1alpha1", Kind: "Backup",
+						APIVersion: "backup.openeverest.io/v1", Kind: "Backup",
 						Name: "sched-deadbeef-1700000000", UID: "abc",
 						Controller: ptr.To(true),
 					},
@@ -292,7 +292,7 @@ func TestMirror(t *testing.T) {
 	// scheduled run.
 	t.Run("scheduled job racing a non-controller CassandraDatacenter owner reference is still mirrored", func(t *testing.T) {
 		t.Parallel()
-		instance := backupInstance([]corev1alpha1.InstanceBackupSchedule{
+		instance := backupInstance([]oecorev1.InstanceBackupSchedule{
 			{Name: "daily", Enabled: true, Cron: "0 2 * * *"},
 		})
 		c := fakeClientContext(instance)
@@ -341,7 +341,7 @@ func TestMirror(t *testing.T) {
 
 	t.Run("scheduled job with a live MedusaBackupSchedule is mirrored into a Backup CR", func(t *testing.T) {
 		t.Parallel()
-		instance := backupInstance([]corev1alpha1.InstanceBackupSchedule{
+		instance := backupInstance([]oecorev1.InstanceBackupSchedule{
 			{Name: "daily", Enabled: true, Cron: "0 2 * * *"},
 		})
 		c := fakeClientContext(instance)
@@ -355,7 +355,7 @@ func TestMirror(t *testing.T) {
 		require.NoError(t, err)
 		if assert.NotNil(t, got) {
 			assert.Equal(t, job.Name, got.Name)
-			assert.Equal(t, backupv1alpha1.BackupOriginTypeInstance, got.Spec.Origin.Type)
+			assert.Equal(t, backupv1.BackupOriginTypeInstance, got.Spec.Origin.Type)
 			require.NotNil(t, got.Spec.Origin.InstanceRef)
 			assert.Equal(t, instance.Name, got.Spec.Origin.InstanceRef.Name)
 			assert.Equal(t, "medusa", got.Spec.ClassRef.Name)
@@ -374,9 +374,9 @@ func TestSyncScheduledRun(t *testing.T) {
 	t.Parallel()
 
 	instance := backupInstance(nil)
-	backup := &backupv1alpha1.Backup{
+	backup := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: "sched-abc-1700000000", Namespace: instance.Namespace},
-		Spec:       backupv1alpha1.BackupSpec{ScheduleName: "daily"},
+		Spec:       backupv1.BackupSpec{ScheduleName: "daily"},
 	}
 	job := &medusaapi.MedusaBackupJob{
 		ObjectMeta: metav1.ObjectMeta{
@@ -392,7 +392,7 @@ func TestSyncScheduledRun(t *testing.T) {
 
 	exec, err := syncScheduledRun(c, backup)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.BackupStatePending, exec.State)
+	assert.Equal(t, backupv1.BackupStatePending, exec.State)
 
 	updated := &medusaapi.MedusaBackupJob{}
 	require.NoError(t, c.Get(updated, job.Name))
@@ -413,7 +413,7 @@ func TestSyncBackupWaitsForCluster(t *testing.T) {
 	t.Parallel()
 
 	instance := backupInstance(nil)
-	backup := &backupv1alpha1.Backup{
+	backup := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: "on-demand", Namespace: instance.Namespace, UID: "backup-uid"},
 	}
 	cluster := func(mutate func(*k8ssandraapi.K8ssandraCluster)) *k8ssandraapi.K8ssandraCluster {
@@ -480,7 +480,7 @@ func TestSyncBackupWaitsForCluster(t *testing.T) {
 			exec, err := New().SyncBackup(c, backup)
 			require.NoError(t, err)
 
-			assert.Equal(t, backupv1alpha1.BackupStatePending, exec.State)
+			assert.Equal(t, backupv1.BackupStatePending, exec.State)
 			err = c.Get(&medusaapi.MedusaBackupJob{}, backup.Name)
 			if tc.want == "" {
 				assert.NoError(t, err, "the job is created once the cluster is ready")
@@ -507,7 +507,7 @@ func TestSyncBackupWaitsForCluster(t *testing.T) {
 
 		exec, err := New().SyncBackup(c, backup)
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStateRunning, exec.State)
+		assert.Equal(t, backupv1.BackupStateRunning, exec.State)
 		assert.Equal(t, "Medusa is backing up the Cassandra nodes", exec.Message)
 	})
 }

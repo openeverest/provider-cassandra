@@ -25,9 +25,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 const (
@@ -74,33 +74,33 @@ func markPITRBackup(c *controller.Context, job *medusaapi.MedusaBackupJob) bool 
 
 func resolvePITRTarget(
 	c *controller.Context,
-	restore *backupv1alpha1.Restore,
+	restore *backupv1.Restore,
 ) (string, *controller.RestoreExecutionStatus, error) {
 	pitr := restore.Spec.DataSource.PointInTime
 	if pitr == nil {
 		return "", &controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStateFailed,
+			State:   backupv1.RestoreStateFailed,
 			Message: "Restore dataSource.pointInTime is required when type is \"PointInTime\"",
 		}, nil
 	}
 	if ref := pitr.Source.InstanceRef; ref != nil && ref.Name != "" && ref.Name != restore.Spec.InstanceRef.Name {
 		return "", &controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStateFailed,
+			State:   backupv1.RestoreStateFailed,
 			Message: "Medusa PITR currently supports only the target Instance's own backup stream",
 		}, nil
 	}
 	if !storagePITREnabled(c, pitr.Source.StorageRef.Name) {
 		return "", &controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStateFailed,
+			State:   backupv1.RestoreStateFailed,
 			Message: fmt.Sprintf("storage %q is not PITR-enabled on Instance %q", pitr.Source.StorageRef.Name, restore.Spec.InstanceRef.Name),
 		}, nil
 	}
 
-	if pitr.RecoveryTarget == backupv1alpha1.RecoveryTargetDate {
+	if pitr.RecoveryTarget == backupv1.RecoveryTargetDate {
 		if pitr.Date == nil {
 			return "", &controller.RestoreExecutionStatus{
-				State:   backupv1alpha1.RestoreStateFailed,
-				Message: "Restore dataSource.pointInTime.date is required when recoveryTarget is \"date\"",
+				State:   backupv1.RestoreStateFailed,
+				Message: "Restore dataSource.pointInTime.date is required when recoveryTarget is \"Date\"",
 			}, nil
 		}
 		return pitr.Date.UTC().Format(time.RFC3339Nano), nil, nil
@@ -110,9 +110,9 @@ func resolvePITRTarget(
 	if err != nil {
 		return "", nil, err
 	}
-	if status.State != corev1alpha1.PITRStateAvailable || status.LatestRestorableTime == nil {
+	if status.State != oecorev1.PITRStateAvailable || status.LatestRestorableTime == nil {
 		return "", &controller.RestoreExecutionStatus{
-			State:   backupv1alpha1.RestoreStatePending,
+			State:   backupv1.RestoreStatePending,
 			Message: status.Message,
 		}, nil
 	}
@@ -137,7 +137,7 @@ func storagePITREnabled(c *controller.Context, storageName string) bool {
 // the completion of the oldest successful PITR-labeled backup through the
 // completion of the latest one. It never guesses how far commitlog archiving
 // has advanced after the most recent base backup.
-func (p *Provider) BackupStorageStatuses(c *controller.Context) ([]corev1alpha1.InstanceBackupStorageStatus, error) {
+func (p *Provider) BackupStorageStatuses(c *controller.Context) ([]oecorev1.InstanceBackupStorageStatus, error) {
 	backupCfg := c.Instance().Spec.Backup
 	if backupCfg == nil || !backupCfg.Enabled {
 		return nil, nil
@@ -147,10 +147,10 @@ func (p *Provider) BackupStorageStatuses(c *controller.Context) ([]corev1alpha1.
 	if err != nil {
 		return nil, err
 	}
-	out := make([]corev1alpha1.InstanceBackupStorageStatus, 0, len(backupCfg.Storages))
+	out := make([]oecorev1.InstanceBackupStorageStatus, 0, len(backupCfg.Storages))
 	for i := range backupCfg.Storages {
 		storage := &backupCfg.Storages[i]
-		entry := corev1alpha1.InstanceBackupStorageStatus{Name: storage.StorageRef.Name}
+		entry := oecorev1.InstanceBackupStorageStatus{Name: storage.StorageRef.Name}
 		if storage.PITR != nil && storage.PITR.Enabled {
 			entry.PITR = status.DeepCopy()
 		}
@@ -159,7 +159,7 @@ func (p *Provider) BackupStorageStatuses(c *controller.Context) ([]corev1alpha1.
 	return out, nil
 }
 
-func pitrStatus(c *controller.Context) (*corev1alpha1.InstanceBackupStoragePITRStatus, error) {
+func pitrStatus(c *controller.Context) (*oecorev1.InstanceBackupStoragePITRStatus, error) {
 	dcName, err := datacenterNameFor(c)
 	if err != nil {
 		return nil, err
@@ -185,18 +185,18 @@ func pitrStatus(c *controller.Context) (*corev1alpha1.InstanceBackupStoragePITRS
 		finished = append(finished, job.Status.FinishTime)
 	}
 	if len(finished) == 0 {
-		return &corev1alpha1.InstanceBackupStoragePITRStatus{
-			State:   corev1alpha1.PITRStateUnavailable,
+		return &oecorev1.InstanceBackupStoragePITRStatus{
+			State:   oecorev1.PITRStateUnavailable,
 			Reason:  pitrReasonNoBackup,
 			Message: "No completed PITR-capable backup is available yet",
 		}, nil
 	}
 	sort.Slice(finished, func(i, j int) bool { return finished[i].Before(&finished[j]) })
 	earliest, latest := finished[0].DeepCopy(), finished[len(finished)-1].DeepCopy()
-	return &corev1alpha1.InstanceBackupStoragePITRStatus{
+	return &oecorev1.InstanceBackupStoragePITRStatus{
 		EarliestRestorableTime: earliest,
 		LatestRestorableTime:   latest,
-		State:                  corev1alpha1.PITRStateAvailable,
+		State:                  oecorev1.PITRStateAvailable,
 		Reason:                 pitrReasonWindowAvailable,
 		Message:                "Window is reported through the latest completed PITR-capable backup",
 	}, nil

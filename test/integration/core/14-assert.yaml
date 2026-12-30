@@ -24,7 +24,7 @@ spec:
           core.openeverest.io/component: repair
           core.openeverest.io/instance: cass-core
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: cass-core

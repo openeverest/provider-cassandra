@@ -12,7 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/rest"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
 )
@@ -41,7 +41,7 @@ func TestSyncPlatformSecurity(t *testing.T) {
 
 	t.Run("OpenShift leaves pod IDs to the SCC", func(t *testing.T) {
 		t.Parallel()
-		instance := repairInstance(&corev1alpha1.ComponentSpec{Type: common.ComponentTypeReaper})
+		instance := repairInstance(&oecorev1.ComponentSpec{Type: common.ComponentTypeReaper})
 		c := fakeClientContext(instance, repairCatalog())
 		require.NoError(t, New(WithOpenShift(true)).Sync(c))
 
@@ -67,7 +67,7 @@ func TestSyncPlatformSecurity(t *testing.T) {
 	// doesn't restart existing pods.
 	t.Run("other clusters keep the operator defaults", func(t *testing.T) {
 		t.Parallel()
-		instance := repairInstance(&corev1alpha1.ComponentSpec{Type: common.ComponentTypeReaper})
+		instance := repairInstance(&oecorev1.ComponentSpec{Type: common.ComponentTypeReaper})
 		c := fakeClientContext(instance, repairCatalog())
 		require.NoError(t, New().Sync(c))
 

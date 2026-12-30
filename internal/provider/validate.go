@@ -17,7 +17,7 @@ package provider
 import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
 )

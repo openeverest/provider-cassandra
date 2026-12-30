@@ -12,7 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/utils/ptr"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
 )
@@ -23,7 +23,7 @@ const defaultRack = "default"
 
 // validateScheduling rejects the engine scheduling settings K8ssandraCluster
 // cannot express, instead of silently dropping them.
-func validateScheduling(path *field.Path, policy *commonv1alpha1.SchedulingPolicy) field.ErrorList {
+func validateScheduling(path *field.Path, policy *commonv1.SchedulingPolicy) field.ErrorList {
 	if policy == nil {
 		return nil
 	}
@@ -46,12 +46,12 @@ func validateScheduling(path *field.Path, policy *commonv1alpha1.SchedulingPolic
 // applies as is, and when omitted the pods prefer separate nodes. It cannot
 // change after creation, so clusters created without it keep the rule.
 func applyScheduling(
-	policy *commonv1alpha1.SchedulingPolicy,
+	policy *commonv1.SchedulingPolicy,
 	podLabels map[string]string,
 	existing, cassandra *k8ssandraapi.CassandraClusterTemplate,
 ) error {
 	if policy == nil {
-		policy = &commonv1alpha1.SchedulingPolicy{}
+		policy = &commonv1.SchedulingPolicy{}
 	}
 	cassandra.Tolerations = policy.Tolerations
 	affinity := policy.Affinity.DeepCopy()

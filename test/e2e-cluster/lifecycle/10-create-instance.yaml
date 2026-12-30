@@ -1,5 +1,5 @@
 # Sized so four nodes (during scale-out) and Reaper fit a GitHub-hosted runner.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: cass-lifecycle

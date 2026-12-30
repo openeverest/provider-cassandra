@@ -1,4 +1,4 @@
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: cass-backup
@@ -19,7 +19,7 @@ spec:
             enabled: true
             cron: "0 * * * *"
             retention:
-              type: count
+              type: Count
               count: 3
   components:
     engine:

@@ -26,26 +26,32 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
+
+	"github.com/openeverest/provider-cassandra/internal/common"
 )
 
 // Compile-time interface check.
 var _ controller.BackupMirror = (*Provider)(nil)
 
-const (
-	// Labels stamped on each per-schedule MedusaBackupSchedule so Mirror can
-	// recover the Instance/schedule/storage/class context for a scheduled
-	// run: k8ssandra-operator's schedule reconciler propagates no custom
-	// metadata onto the MedusaBackupJob it creates per run, only datacenter
-	// labels, so the schedule object -- not the job -- is where this lives.
-	scheduleInstanceLabel = "app.kubernetes.io/instance"
-	scheduleNameLabel     = "cassandra.providers.openeverest.io/schedule"
-	scheduleStorageLabel  = "cassandra.providers.openeverest.io/storage"
-	scheduleClassLabel    = "cassandra.providers.openeverest.io/class"
+// Labels stamped on each per-schedule MedusaBackupSchedule so Mirror can
+// recover the Instance/schedule/storage/class context for a scheduled run:
+// k8ssandra-operator's schedule reconciler propagates no custom metadata onto
+// the MedusaBackupJob it creates per run, only datacenter labels, so the
+// schedule object -- not the job -- is where this lives. The Instance is
+// controller.InstanceLabel, which Context.ObjectMeta sets; the others are
+// private to the provider (controller.PrivateKey).
+var (
+	scheduleInstanceLabel = controller.InstanceLabel
+	scheduleNameLabel     = controller.PrivateKey(common.ProviderName, "schedule")
+	scheduleStorageLabel  = controller.PrivateKey(common.ProviderName, "storage")
+	scheduleClassLabel    = controller.PrivateKey(common.ProviderName, "class")
+)
 
+const (
 	// MedusaBackupScheduleSpec.OperationType values. Distinct from (and not
 	// to be confused with) medusaapi.OperationType, which is the enum for
 	// the unrelated MedusaTaskSpec.Operation field.
@@ -84,17 +90,17 @@ func medusaScheduleName(instanceName, scheduleName string) string {
 // schedules, or 0 ("keep all", Medusa's own default for
 // Storage.MaxBackupCount) when none set a limit. Time retention is not mapped
 // onto Medusa yet, so it is rejected rather than silently dropped.
-func maxRetentionCopies(schedules []corev1alpha1.InstanceBackupSchedule) (int32, error) {
+func maxRetentionCopies(schedules []oecorev1.InstanceBackupSchedule) (int32, error) {
 	var max int32
 	for i := range schedules {
 		s := &schedules[i]
 		if s.Retention == nil {
 			continue
 		}
-		if s.Retention.Type != corev1alpha1.BackupScheduleRetentionTypeCount {
+		if s.Retention.Type != oecorev1.BackupScheduleRetentionTypeCount {
 			return 0, &controller.BackupConfigError{
 				Reason:  "RetentionTypeUnsupported",
-				Message: fmt.Sprintf("schedule %q: %s retention is not supported by Medusa, use count", s.Name, s.Retention.Type),
+				Message: fmt.Sprintf("schedule %q: %s retention is not supported by Medusa, use Count", s.Name, s.Retention.Type),
 			}
 		}
 		if count := ptr.Deref(s.Retention.Count, 0); s.Enabled && count > max {
@@ -145,7 +151,7 @@ func SyncScheduledBackups(c *controller.Context) error {
 func reconcileMedusaBackupSchedule(
 	c *controller.Context,
 	dcName, className, storageName string,
-	schedule *corev1alpha1.InstanceBackupSchedule,
+	schedule *oecorev1.InstanceBackupSchedule,
 	name string,
 ) error {
 	sched := &medusaapi.MedusaBackupSchedule{ObjectMeta: c.ObjectMeta(name)}
@@ -233,7 +239,7 @@ func (p *Provider) OperatorBackupType() client.Object {
 // MedusaBackupJob (on-demand and scheduled alike) as soon as it first
 // reconciles one, which can race ahead of this method seeing the job. A bare
 // "len(OwnerReferences) > 0" check would then skip legitimate scheduled runs.
-func (p *Provider) Mirror(ctx context.Context, cl client.Client, obj client.Object) (*backupv1alpha1.Backup, error) {
+func (p *Provider) Mirror(ctx context.Context, cl client.Client, obj client.Object) (*backupv1.Backup, error) {
 	job, ok := obj.(*medusaapi.MedusaBackupJob)
 	if !ok || metav1.GetControllerOf(job) != nil {
 		return nil, nil
@@ -263,15 +269,15 @@ func (p *Provider) Mirror(ctx context.Context, cl client.Client, obj client.Obje
 		return nil, nil
 	}
 
-	return &backupv1alpha1.Backup{
+	return &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: job.Name, Namespace: job.Namespace},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type:        backupv1alpha1.BackupOriginTypeInstance,
-				InstanceRef: &commonv1alpha1.ObjectRef{Name: instanceName},
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type:        backupv1.BackupOriginTypeInstance,
+				InstanceRef: &commonv1.ObjectRef{Name: instanceName},
 			},
-			ClassRef:     commonv1alpha1.ObjectRef{Name: className},
-			StorageRef:   commonv1alpha1.ObjectRef{Name: storageName},
+			ClassRef:     commonv1.ObjectRef{Name: className},
+			StorageRef:   commonv1.ObjectRef{Name: storageName},
 			ScheduleName: scheduleName,
 		},
 	}, nil

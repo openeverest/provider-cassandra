@@ -38,7 +38,7 @@ spec:
                   -l app.kubernetes.io/name=provider-cassandra); do
                 kubectl get "$preset" -o json \
                   | jq --arg ns "$NAMESPACE" '{
-                      apiVersion: "core.openeverest.io/v1alpha1",
+                      apiVersion: "core.openeverest.io/v1",
                       kind: "Instance",
                       metadata: {name: ("itest-" + .metadata.name), namespace: $ns},
                       spec: .spec
@@ -139,7 +139,7 @@ spec:
       try:
         - delete:
             ref:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               name: test-cass-admission
         - error:

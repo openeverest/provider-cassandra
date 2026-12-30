@@ -23,4 +23,4 @@ dependencies:
     repository: https://helm.k8ssandra.io/stable
     condition: operator.enabled
 annotations:
-  openeverest.io/contract-version: "2.0.0-alpha.2"
+  openeverest.io/contract-version: "2.0.0-rc.1"

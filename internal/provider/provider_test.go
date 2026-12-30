@@ -32,10 +32,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/contract"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	"github.com/openeverest/openeverest/api/v2/contract"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/definition/components"
 	"github.com/openeverest/provider-cassandra/internal/common"
@@ -44,21 +44,21 @@ import (
 // engineWithParameters builds an engine ComponentSpec carrying params as its
 // spec.components.engine.parameters payload, the way the API server would
 // after validating it against components.CassandraParameters.
-func engineWithParameters(t *testing.T, params components.CassandraParameters) corev1alpha1.ComponentSpec {
+func engineWithParameters(t *testing.T, params components.CassandraParameters) oecorev1.ComponentSpec {
 	t.Helper()
 	raw, err := json.Marshal(params)
 	if err != nil {
 		t.Fatalf("marshaling parameters: %v", err)
 	}
-	return corev1alpha1.ComponentSpec{Parameters: &runtime.RawExtension{Raw: raw}}
+	return oecorev1.ComponentSpec{Parameters: &runtime.RawExtension{Raw: raw}}
 }
 
 // newTestInstance builds an Instance for tests that only need
 // spec.components and spec.topology.
-func newTestInstance(components map[string]corev1alpha1.ComponentSpec, topology *corev1alpha1.TopologySpec) *corev1alpha1.Instance {
-	return &corev1alpha1.Instance{
+func newTestInstance(components map[string]oecorev1.ComponentSpec, topology *oecorev1.TopologySpec) *oecorev1.Instance {
+	return &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-instance", Namespace: "default"},
-		Spec: corev1alpha1.InstanceSpec{
+		Spec: oecorev1.InstanceSpec{
 			Components: components,
 			Topology:   topology,
 		},
@@ -68,11 +68,11 @@ func newTestInstance(components map[string]corev1alpha1.ComponentSpec, topology 
 // fakeClientContext wraps instance in a Context backed by a fake
 // controller-runtime client seeded with objs, for functions that touch the
 // client (buildConnectionDetails, existingCassandra, ...).
-func fakeClientContext(instance *corev1alpha1.Instance, objs ...client.Object) *controller.Context {
+func fakeClientContext(instance *oecorev1.Instance, objs ...client.Object) *controller.Context {
 	scheme := runtime.NewScheme()
 	_ = corev1.AddToScheme(scheme)
-	_ = corev1alpha1.AddToScheme(scheme)
-	_ = backupv1alpha1.AddToScheme(scheme)
+	_ = oecorev1.AddToScheme(scheme)
+	_ = backupv1.AddToScheme(scheme)
 	_ = k8ssandraapi.AddToScheme(scheme)
 	_ = medusaapi.AddToScheme(scheme)
 	_ = cmapi.AddToScheme(scheme)
@@ -85,7 +85,7 @@ func TestBuildStorageConfig(t *testing.T) {
 
 	sc := "fast-ssd"
 	tests := map[string]struct {
-		storage   *corev1alpha1.Storage
+		storage   *oecorev1.Storage
 		wantSize  string
 		wantClass *string
 	}{
@@ -95,12 +95,12 @@ func TestBuildStorageConfig(t *testing.T) {
 			wantClass: nil,
 		},
 		"zero size falls back to default size": {
-			storage:   &corev1alpha1.Storage{StorageClass: &sc},
+			storage:   &oecorev1.Storage{StorageClass: &sc},
 			wantSize:  defaultStorageSize,
 			wantClass: &sc,
 		},
 		"explicit size and class are propagated": {
-			storage:   &corev1alpha1.Storage{Size: resource.MustParse("50Gi"), StorageClass: &sc},
+			storage:   &oecorev1.Storage{Size: resource.MustParse("50Gi"), StorageClass: &sc},
 			wantSize:  "50Gi",
 			wantClass: &sc,
 		},
@@ -306,7 +306,7 @@ func TestResolveJvmOptions(t *testing.T) {
 
 	t.Run("no parameters means no jvm options", func(t *testing.T) {
 		t.Parallel()
-		got, errs := resolveJvmOptions(corev1alpha1.ComponentSpec{})
+		got, errs := resolveJvmOptions(oecorev1.ComponentSpec{})
 		assert.Empty(t, errs)
 		assert.Nil(t, got.InitialHeapSize)
 		assert.Nil(t, got.MaxHeapSize)
@@ -416,7 +416,7 @@ func TestBuildConnectionDetails(t *testing.T) {
 	t.Run("secret and host names match k8ssandra-operator's sanitized cluster name", func(t *testing.T) {
 		t.Parallel()
 
-		instance := newTestInstance(map[string]corev1alpha1.ComponentSpec{
+		instance := newTestInstance(map[string]oecorev1.ComponentSpec{
 			common.ComponentEngine: {Type: common.ComponentTypeCassandra},
 		}, nil)
 		instance.Name = "123-cassandra"
@@ -438,7 +438,7 @@ func TestBuildConnectionDetails(t *testing.T) {
 	t.Run("already-DNS-1035-safe name is left unchanged", func(t *testing.T) {
 		t.Parallel()
 
-		instance := newTestInstance(map[string]corev1alpha1.ComponentSpec{
+		instance := newTestInstance(map[string]oecorev1.ComponentSpec{
 			common.ComponentEngine: {Type: common.ComponentTypeCassandra},
 		}, nil)
 
@@ -459,7 +459,7 @@ func TestBuildConnectionDetails(t *testing.T) {
 func TestSyncLabelsEnginePods(t *testing.T) {
 	t.Parallel()
 
-	instance := newTestInstance(map[string]corev1alpha1.ComponentSpec{
+	instance := newTestInstance(map[string]oecorev1.ComponentSpec{
 		common.ComponentEngine: {Type: common.ComponentTypeCassandra, Image: "k8ssandra/cass-management-api:5.0.4-ubi"},
 	}, nil)
 	c := fakeClientContext(instance)
@@ -484,7 +484,7 @@ func TestSyncReapplyDropsRemovedSettings(t *testing.T) {
 	engine := engineWithParameters(t, components.CassandraParameters{HeapInitialSize: "1Gi", HeapMaxSize: "2Gi"})
 	engine.Type = common.ComponentTypeCassandra
 	engine.Image = "k8ssandra/cass-management-api:5.0.4-ubi"
-	instance := newTestInstance(map[string]corev1alpha1.ComponentSpec{
+	instance := newTestInstance(map[string]oecorev1.ComponentSpec{
 		common.ComponentEngine: engine,
 	}, nil)
 	c := fakeClientContext(instance)
@@ -497,7 +497,7 @@ func TestSyncReapplyDropsRemovedSettings(t *testing.T) {
 	dcName := kc.Spec.Cassandra.Datacenters[0].Meta.Name
 
 	engine.Parameters = nil
-	instance.Spec.Components = map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: engine}
+	instance.Spec.Components = map[string]oecorev1.ComponentSpec{common.ComponentEngine: engine}
 	c2 := controller.NewContext(context.Background(), c.Client(), instance, common.ProviderName)
 	require.NoError(t, p.Sync(c2))
 

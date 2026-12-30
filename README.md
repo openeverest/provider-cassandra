@@ -80,7 +80,7 @@ Stateful workloads additionally report:
 | Storage expansion | ✅ | when the StorageClass allows volume expansion |
 | Backups (on demand) | ✅ | operator-native (`executionMode: ProviderManaged`) via Medusa; a backup stays `Pending` until the cluster has finished applying changes and Medusa is ready on every node, such as during the rollout that enabling backups starts |
 | Restore | ✅ | in place, via Medusa restore jobs |
-| Scheduled backups | ✅ | recurring backups via Medusa's native scheduler; retention (`retention`, `count` type only) is enforced cluster-wide, not per-schedule |
+| Scheduled backups | ✅ | recurring backups via Medusa's native scheduler; retention (`retention`, `Count` type only) is enforced cluster-wide, not per-schedule |
 | PITR | ✅ | Medusa commitlog archiving and in-place timestamp/latest restores on the PITR-enabled storage; take a new backup after enabling PITR |
 
 PITR is configured per registered backup storage and requires Medusa `0.32.0` or newer
@@ -172,7 +172,7 @@ kubectl get providers.core.openeverest.io cassandra
 Create an instance:
 
 ```yaml
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-instance

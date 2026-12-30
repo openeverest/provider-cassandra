@@ -2,7 +2,7 @@
 # which the provider chart already needs for the operator.
 #
 # Clients find the CA in the ca.crt key of the tls-instance-conn Secret.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: tls-instance

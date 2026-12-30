@@ -10,7 +10,7 @@ CONTAINER_TOOL ?= docker
 # CI builds the OpenEverest controller from it. Override it (e.g.
 # OPENEVEREST_REF=main) to build against another core ref.
 OPENEVEREST_REF ?= $(shell sed -n 's/.*"Hash":"\([0-9a-f]*\)".*/\1/p' \
-	"$$(go mod download -json github.com/openeverest/openeverest/v2 | sed -n 's/.*"Info": "\(.*\)",/\1/p')")
+	"$$(go mod download -json github.com/openeverest/openeverest/api/v2 | sed -n 's/.*"Info": "\(.*\)",/\1/p')")
 
 # Local checkout of openeverest/openeverest (at OPENEVEREST_REF) used to build
 # and deploy the OpenEverest controller for integration tests.
@@ -234,10 +234,11 @@ openeverest-checkout: ## Check out openeverest/openeverest at OPENEVEREST_REF in
 
 .PHONY: install-crds
 install-crds: helm-deps ## Install OpenEverest CRDs and the k8ssandra-operator CRDs (from the pinned chart dependency) into the cluster.
-	go mod download github.com/openeverest/openeverest/v2
-	kubectl apply --server-side --force-conflicts -f "$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/v2)/config/crd/bases"
+	go mod download github.com/openeverest/openeverest/api/v2
+	kubectl apply --server-side --force-conflicts -k "$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/api/v2)/crds"
 	kubectl wait --for condition=established --timeout=30s crd/backupstorageclasses.backup.openeverest.io
-	kubectl apply -f "$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/v2)/config/backupstorageclasses/s3.yaml"
+	go mod download github.com/openeverest/openeverest/backupstorageclasses/v2
+	kubectl apply -f "$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/backupstorageclasses/v2)/s3/class.yaml"
 	@rm -rf $(OPERATOR_CHART_DIR) && mkdir -p $(OPERATOR_CHART_DIR)
 	tar -xzf $(CHART_DIR)/charts/k8ssandra-operator-*.tgz -C $(OPERATOR_CHART_DIR)
 	find $(OPERATOR_CHART_DIR) -path '*/crds/*.yaml' -exec kubectl apply --server-side -f {} \;

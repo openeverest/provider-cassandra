@@ -11,8 +11,8 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
 )
@@ -75,7 +75,7 @@ func buildReaper(c *controller.Context) (*reaperapi.ReaperClusterTemplate, error
 
 // resolveRepairImage prefers the Instance's image, then the catalog image of
 // its version.
-func resolveRepairImage(c *controller.Context, repair corev1alpha1.ComponentSpec) (*images.Image, error) {
+func resolveRepairImage(c *controller.Context, repair oecorev1.ComponentSpec) (*images.Image, error) {
 	ref := repair.Image
 	if ref == "" {
 		spec, err := c.ProviderSpec()
@@ -150,7 +150,7 @@ func repairHeapSize(resources *corev1.ResourceRequirements) *resource.Quantity {
 
 // validateRepair checks the repair component's image, the only field the
 // schema cannot check.
-func validateRepair(in *corev1alpha1.Instance) field.ErrorList {
+func validateRepair(in *oecorev1.Instance) field.ErrorList {
 	repair, ok := in.Spec.Components[common.ComponentRepair]
 	if !ok || repair.Image == "" {
 		return nil
