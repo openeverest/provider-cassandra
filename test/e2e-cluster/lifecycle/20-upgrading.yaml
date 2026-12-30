@@ -1,6 +1,6 @@
 # While the new image rolls out node by node, the upgrade is named and clients
 # keep connecting to the nodes that are up.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: cass-lifecycle

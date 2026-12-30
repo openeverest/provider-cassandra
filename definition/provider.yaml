@@ -16,6 +16,10 @@ components:
         type: reaper
 name: cassandra
 
+# The topology an Instance without spec.topology.type runs as, and the one
+# everestctl and the UI pre-select. It is the provider's only topology.
+defaultTopology: singleDatacenter
+
 # Component types: the kind of the software each type runs, published as
 # Provider.spec.componentTypes.<type>.kind and matched by monitoring classes
 # (OpenTelemetry db.system.name for databases). Version catalogs stay in

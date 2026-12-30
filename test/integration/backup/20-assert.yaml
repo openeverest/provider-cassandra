@@ -1,6 +1,6 @@
 # No operator runs here, so the cluster never reports ready, and the backup
 # waits rather than start a MedusaBackupJob that would fail on every node.
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: Backup
 metadata:
   name: cass-backup-manual

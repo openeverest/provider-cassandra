@@ -14,8 +14,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/utils/ptr"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
@@ -26,13 +26,13 @@ func TestValidateScheduling(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		policy *commonv1alpha1.SchedulingPolicy
+		policy *commonv1.SchedulingPolicy
 		want   []string
 	}{
 		{name: "no policy"},
 		{
 			name: "supported fields",
-			policy: &commonv1alpha1.SchedulingPolicy{
+			policy: &commonv1.SchedulingPolicy{
 				NodeSelector: map[string]string{"pool": "db"},
 				Tolerations:  []corev1.Toleration{{Key: "db", Operator: corev1.TolerationOpExists}},
 				Affinity:     &corev1.Affinity{PodAntiAffinity: &corev1.PodAntiAffinity{}},
@@ -40,27 +40,27 @@ func TestValidateScheduling(t *testing.T) {
 		},
 		{
 			name:   "empty affinity sets no constraints",
-			policy: &commonv1alpha1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
+			policy: &commonv1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
 		},
 		{
 			name:   "empty topologySpreadConstraints asks for none",
-			policy: &commonv1alpha1.SchedulingPolicy{TopologySpreadConstraints: &[]corev1.TopologySpreadConstraint{}},
+			policy: &commonv1.SchedulingPolicy{TopologySpreadConstraints: &[]corev1.TopologySpreadConstraint{}},
 		},
 		{
 			name: "topologySpreadConstraints",
-			policy: &commonv1alpha1.SchedulingPolicy{TopologySpreadConstraints: &[]corev1.TopologySpreadConstraint{
+			policy: &commonv1.SchedulingPolicy{TopologySpreadConstraints: &[]corev1.TopologySpreadConstraint{
 				{MaxSkew: 1, TopologyKey: corev1.LabelTopologyZone, WhenUnsatisfiable: corev1.DoNotSchedule},
 			}},
 			want: []string{"spec.components[engine].schedulingPolicy.topologySpreadConstraints"},
 		},
 		{
 			name:   "schedulerName",
-			policy: &commonv1alpha1.SchedulingPolicy{SchedulerName: "custom"},
+			policy: &commonv1.SchedulingPolicy{SchedulerName: "custom"},
 			want:   []string{"spec.components[engine].schedulingPolicy.schedulerName"},
 		},
 		{
 			name:   "podAffinity",
-			policy: &commonv1alpha1.SchedulingPolicy{Affinity: &corev1.Affinity{PodAffinity: &corev1.PodAffinity{}}},
+			policy: &commonv1.SchedulingPolicy{Affinity: &corev1.Affinity{PodAffinity: &corev1.PodAffinity{}}},
 			want:   []string{"spec.components[engine].schedulingPolicy.affinity.podAffinity"},
 		},
 	}
@@ -108,7 +108,7 @@ func TestApplyScheduling(t *testing.T) {
 
 	tests := []struct {
 		name            string
-		policy          *commonv1alpha1.SchedulingPolicy
+		policy          *commonv1.SchedulingPolicy
 		existing        *k8ssandraapi.CassandraClusterTemplate
 		wantSoft        *bool
 		wantRacks       []cassdcapi.Rack
@@ -128,18 +128,18 @@ func TestApplyScheduling(t *testing.T) {
 		},
 		{
 			name:     "empty affinity sets no constraints",
-			policy:   &commonv1alpha1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
+			policy:   &commonv1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
 			wantSoft: ptr.To(true),
 		},
 		{
 			name:      "user affinity replaces the default",
-			policy:    &commonv1alpha1.SchedulingPolicy{Affinity: &corev1.Affinity{PodAntiAffinity: userAntiAffinity}},
+			policy:    &commonv1.SchedulingPolicy{Affinity: &corev1.Affinity{PodAntiAffinity: userAntiAffinity}},
 			wantSoft:  ptr.To(true),
 			wantRacks: []cassdcapi.Rack{{Name: defaultRack, Affinity: &corev1.Affinity{PodAntiAffinity: userAntiAffinity}}},
 		},
 		{
 			name:            "tolerations and nodeSelector keep the default anti-affinity",
-			policy:          &commonv1alpha1.SchedulingPolicy{Tolerations: tolerations, NodeSelector: map[string]string{"pool": "db"}},
+			policy:          &commonv1.SchedulingPolicy{Tolerations: tolerations, NodeSelector: map[string]string{"pool": "db"}},
 			wantSoft:        ptr.To(true),
 			wantTolerations: tolerations,
 			wantRacks: []cassdcapi.Rack{{Name: defaultRack, Affinity: &corev1.Affinity{
@@ -149,7 +149,7 @@ func TestApplyScheduling(t *testing.T) {
 		},
 		{
 			name: "nodeSelector must hold in every required node term",
-			policy: &commonv1alpha1.SchedulingPolicy{
+			policy: &commonv1.SchedulingPolicy{
 				NodeSelector: map[string]string{"pool": "db"},
 				Affinity: &corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{
 					NodeSelectorTerms: []corev1.NodeSelectorTerm{
@@ -175,13 +175,13 @@ func TestApplyScheduling(t *testing.T) {
 		{
 			name:      "a cluster created before still takes a nodeSelector",
 			existing:  createdBefore,
-			policy:    &commonv1alpha1.SchedulingPolicy{NodeSelector: map[string]string{"pool": "db"}},
+			policy:    &commonv1.SchedulingPolicy{NodeSelector: map[string]string{"pool": "db"}},
 			wantRacks: []cassdcapi.Rack{{Name: defaultRack, Affinity: &corev1.Affinity{NodeAffinity: inPoolOnly}}},
 		},
 		{
 			name:     "a cluster created before rejects affinity",
 			existing: createdBefore,
-			policy:   &commonv1alpha1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
+			policy:   &commonv1.SchedulingPolicy{Affinity: &corev1.Affinity{}},
 			wantErr:  "cannot change",
 		},
 	}
@@ -209,7 +209,7 @@ func TestApplySchedulingLeavesThePolicyUntouched(t *testing.T) {
 	t.Parallel()
 
 	inZone := corev1.NodeSelectorRequirement{Key: corev1.LabelTopologyZone, Operator: corev1.NodeSelectorOpIn, Values: []string{"a"}}
-	policy := &commonv1alpha1.SchedulingPolicy{
+	policy := &commonv1.SchedulingPolicy{
 		NodeSelector: map[string]string{"pool": "db"},
 		Affinity: &corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{
 			NodeSelectorTerms: []corev1.NodeSelectorTerm{{MatchExpressions: []corev1.NodeSelectorRequirement{inZone}}},
@@ -289,15 +289,15 @@ func TestSoftPodAntiAffinityResources(t *testing.T) {
 func TestSyncReapplyDropsRemovedScheduling(t *testing.T) {
 	t.Parallel()
 
-	engine := corev1alpha1.ComponentSpec{
+	engine := oecorev1.ComponentSpec{
 		Type:  common.ComponentTypeCassandra,
 		Image: "k8ssandra/cass-management-api:5.0.4-ubi",
-		SchedulingPolicy: &commonv1alpha1.SchedulingPolicy{
+		SchedulingPolicy: &commonv1.SchedulingPolicy{
 			NodeSelector: map[string]string{"pool": "db"},
 			Tolerations:  []corev1.Toleration{{Key: "db", Operator: corev1.TolerationOpExists}},
 		},
 	}
-	instance := newTestInstance(map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: engine}, nil)
+	instance := newTestInstance(map[string]oecorev1.ComponentSpec{common.ComponentEngine: engine}, nil)
 	c := fakeClientContext(instance)
 	p := New()
 
@@ -308,7 +308,7 @@ func TestSyncReapplyDropsRemovedScheduling(t *testing.T) {
 	require.NotEmpty(t, kc.Spec.Cassandra.Tolerations)
 
 	engine.SchedulingPolicy = nil
-	instance.Spec.Components = map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: engine}
+	instance.Spec.Components = map[string]oecorev1.ComponentSpec{common.ComponentEngine: engine}
 	require.NoError(t, p.Sync(controller.NewContext(context.Background(), c.Client(), instance, common.ProviderName)))
 
 	kc = &k8ssandraapi.K8ssandraCluster{}

@@ -9,7 +9,7 @@ stringData:
   AWS_ACCESS_KEY_ID: seaweedfsadmin
   AWS_SECRET_ACCESS_KEY: seaweedfsadmin
 ---
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: BackupStorage
 metadata:
   name: seaweedfs-storage

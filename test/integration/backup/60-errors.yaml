@@ -5,7 +5,7 @@ metadata:
 ---
 # The default Cascade deletion policy removes the Instance's Backups, and with
 # them their MedusaBackupJobs.
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: Backup
 metadata:
   name: cass-backup-manual

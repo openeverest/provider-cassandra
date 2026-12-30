@@ -19,9 +19,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
@@ -111,7 +111,7 @@ func TestObserveCluster(t *testing.T) {
 	rejectedStale.Generation = 3
 
 	resizing := controller.Progressing("Resizing volumes").
-		WithOperation(corev1alpha1.ConditionStorageResizing, reasonResizingVolumes, "Resizing volumes")
+		WithOperation(oecorev1.ConditionStorageResizing, reasonResizingVolumes, "Resizing volumes")
 	// Nothing is waited for: Status decides convergence once it has seen the pods.
 	settledStatus := controller.Status{}
 
@@ -152,13 +152,13 @@ func TestObserveCluster(t *testing.T) {
 			initializedCluster(cassdcapi.ProgressUpdating, rejected...),
 			controller.Progressing("shrinking PVC is not supported").
 				WithTerminalProblem(reasonChangeRejected, "shrinking PVC is not supported").
-				WithOperation(corev1alpha1.ConditionStorageResizing, reasonResizingVolumes, "Resizing volumes"),
+				WithOperation(oecorev1.ConditionStorageResizing, reasonResizingVolumes, "Resizing volumes"),
 		},
 		"a rejection while observedGeneration lags": {
 			rejectedStale,
 			controller.Progressing("shrinking PVC is not supported").
 				WithTerminalProblem(reasonChangeRejected, "shrinking PVC is not supported").
-				WithOperation(corev1alpha1.ConditionStorageResizing, reasonResizingVolumes, "Resizing volumes"),
+				WithOperation(oecorev1.ConditionStorageResizing, reasonResizingVolumes, "Resizing volumes"),
 		},
 		"nodes coming back without an operation": {
 			initializedCluster(cassdcapi.ProgressUpdating, settled...),
@@ -213,14 +213,14 @@ func TestClusterStatusChanged(t *testing.T) {
 func TestStatusRestore(t *testing.T) {
 	t.Parallel()
 
-	instance := newTestInstance(map[string]corev1alpha1.ComponentSpec{
+	instance := newTestInstance(map[string]oecorev1.ComponentSpec{
 		common.ComponentEngine: {Type: common.ComponentTypeCassandra},
 	}, nil)
-	restore := func(name, instanceName string, state backupv1alpha1.RestoreState) *backupv1alpha1.Restore {
-		return &backupv1alpha1.Restore{
+	restore := func(name, instanceName string, state backupv1.RestoreState) *backupv1.Restore {
+		return &backupv1.Restore{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: instance.Namespace},
-			Spec:       backupv1alpha1.RestoreSpec{InstanceRef: commonv1alpha1.ObjectRef{Name: instanceName}},
-			Status:     backupv1alpha1.RestoreStatus{State: state},
+			Spec:       backupv1.RestoreSpec{InstanceRef: commonv1.ObjectRef{Name: instanceName}},
+			Status:     backupv1.RestoreStatus{State: state},
 		}
 	}
 	// A restore stops the datacenter.
@@ -234,7 +234,7 @@ func TestStatusRestore(t *testing.T) {
 		WithUnavailable(reasonNodesStopped, "Cassandra nodes are stopped").
 		WithDesiredReplicas(common.ComponentEngine, 3)
 	restoring := func(s controller.Status) controller.Status {
-		s = s.WithOperation(corev1alpha1.ConditionRestoring, corev1alpha1.ConditionRestoring, "Restore is running")
+		s = s.WithOperation(oecorev1.ConditionRestoring, oecorev1.ConditionRestoring, "Restore is running")
 		s.Message = "Restore is running"
 		return s
 	}
@@ -246,22 +246,22 @@ func TestStatusRestore(t *testing.T) {
 	}{
 		"a running restore is named": {
 			stopped(),
-			[]client.Object{restore("done", instance.Name, backupv1alpha1.RestoreStateSucceeded), restore("new", instance.Name, "")},
+			[]client.Object{restore("done", instance.Name, backupv1.RestoreStateSucceeded), restore("new", instance.Name, "")},
 			restoring(stoppedStatus),
 		},
 		"finished restores are not": {
 			stopped(),
-			[]client.Object{restore("ok", instance.Name, backupv1alpha1.RestoreStateSucceeded), restore("bad", instance.Name, backupv1alpha1.RestoreStateFailed)},
+			[]client.Object{restore("ok", instance.Name, backupv1.RestoreStateSucceeded), restore("bad", instance.Name, backupv1.RestoreStateFailed)},
 			stoppedStatus,
 		},
 		"another Instance's restore is not": {
 			stopped(),
-			[]client.Object{restore("other", "other-instance", backupv1alpha1.RestoreStateRunning)},
+			[]client.Object{restore("other", "other-instance", backupv1.RestoreStateRunning)},
 			stoppedStatus,
 		},
 		"an operator error still shows": {
 			failed,
-			[]client.Object{restore("new", instance.Name, backupv1alpha1.RestoreStateRunning)},
+			[]client.Object{restore("new", instance.Name, backupv1.RestoreStateRunning)},
 			restoring(controller.Progressing("datacenter failed").
 				WithProblem(reasonClusterError, "datacenter failed").
 				WithDesiredReplicas(common.ComponentEngine, 3)),
@@ -272,13 +272,13 @@ func TestStatusRestore(t *testing.T) {
 			t.Parallel()
 
 			scheme := runtime.NewScheme()
-			require.NoError(t, backupv1alpha1.AddToScheme(scheme))
+			require.NoError(t, backupv1.AddToScheme(scheme))
 			require.NoError(t, corev1.AddToScheme(scheme))
 			require.NoError(t, k8ssandraapi.AddToScheme(scheme))
 			cl := fake.NewClientBuilder().WithScheme(scheme).
 				WithObjects(append(tc.restores, tc.cluster)...).
-				WithIndex(&backupv1alpha1.Restore{}, controller.IndexRestoreInstanceName, func(obj client.Object) []string {
-					return []string{obj.(*backupv1alpha1.Restore).Spec.InstanceRef.Name}
+				WithIndex(&backupv1.Restore{}, controller.IndexRestoreInstanceName, func(obj client.Object) []string {
+					return []string{obj.(*backupv1.Restore).Spec.InstanceRef.Name}
 				}).Build()
 			c := controller.NewContext(context.Background(), cl, instance, common.ProviderName)
 
@@ -299,7 +299,7 @@ func TestStatusEnginePods(t *testing.T) {
 		newImage = "k8ssandra/cass-management-api:5.0.4-ubi"
 	)
 	two := int32(2)
-	instance := newTestInstance(map[string]corev1alpha1.ComponentSpec{
+	instance := newTestInstance(map[string]oecorev1.ComponentSpec{
 		common.ComponentEngine: {Type: common.ComponentTypeCassandra, Replicas: &two},
 		common.ComponentRepair: {Type: common.ComponentTypeReaper},
 	}, nil)
@@ -379,12 +379,12 @@ func TestStatusEnginePods(t *testing.T) {
 			}
 			objs := append(tc.pods, cluster, secret)
 			scheme := runtime.NewScheme()
-			require.NoError(t, backupv1alpha1.AddToScheme(scheme))
+			require.NoError(t, backupv1.AddToScheme(scheme))
 			require.NoError(t, corev1.AddToScheme(scheme))
 			require.NoError(t, k8ssandraapi.AddToScheme(scheme))
 			cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).
-				WithIndex(&backupv1alpha1.Restore{}, controller.IndexRestoreInstanceName, func(obj client.Object) []string {
-					return []string{obj.(*backupv1alpha1.Restore).Spec.InstanceRef.Name}
+				WithIndex(&backupv1.Restore{}, controller.IndexRestoreInstanceName, func(obj client.Object) []string {
+					return []string{obj.(*backupv1.Restore).Spec.InstanceRef.Name}
 				}).Build()
 			c := controller.NewContext(context.Background(), cl, instance, common.ProviderName)
 
@@ -398,7 +398,7 @@ func TestStatusEnginePods(t *testing.T) {
 			assert.Empty(t, got.Problems)
 			var upgrading []controller.Operation
 			if tc.want.upgrading != "" {
-				upgrading = []controller.Operation{{Type: corev1alpha1.ConditionUpgrading, Reason: reasonRollingOutImage, Message: tc.want.upgrading}}
+				upgrading = []controller.Operation{{Type: oecorev1.ConditionUpgrading, Reason: reasonRollingOutImage, Message: tc.want.upgrading}}
 			}
 			assert.Equal(t, upgrading, got.Operations)
 			if tc.want.details {
@@ -419,7 +419,7 @@ func TestStatusEnginePods(t *testing.T) {
 func TestStatusNoCluster(t *testing.T) {
 	t.Parallel()
 
-	instance := newTestInstance(map[string]corev1alpha1.ComponentSpec{
+	instance := newTestInstance(map[string]oecorev1.ComponentSpec{
 		common.ComponentEngine: {Type: common.ComponentTypeCassandra},
 	}, nil)
 

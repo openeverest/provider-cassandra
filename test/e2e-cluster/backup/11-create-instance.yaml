@@ -1,5 +1,5 @@
 # No spec.version: the Instance gets the provider's default version bundle.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: cass-backup

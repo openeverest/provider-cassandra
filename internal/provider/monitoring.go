@@ -21,7 +21,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
@@ -43,9 +43,9 @@ var _ controller.MonitoringSourcesProvider = (*Provider)(nil)
 // and stays published while later changes roll the pods, like the connection
 // details. Monitoring extensions turn it into scrape objects; other scrapers
 // can read it from the Instance status.
-func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.MonitoringSources, error) {
+func (p *Provider) MonitoringSources(c *controller.Context) (*oecorev1.MonitoringSources, error) {
 	kc := &k8ssandraapi.K8ssandraCluster{}
-	sources := &corev1alpha1.MonitoringSources{}
+	sources := &oecorev1.MonitoringSources{}
 	if err := c.Get(kc, c.Name()); err != nil {
 		if apierrors.IsNotFound(err) {
 			return sources, nil
@@ -55,7 +55,7 @@ func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.Monit
 	if !cassandraInitialized(kc) {
 		return sources, nil
 	}
-	sources.Metrics = []corev1alpha1.MetricsEndpoint{{
+	sources.Metrics = []oecorev1.MetricsEndpoint{{
 		Component: common.ComponentEngine,
 		PodSelector: map[string]string{
 			controller.InstanceLabel:  c.Name(),

@@ -28,9 +28,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
@@ -49,24 +49,24 @@ const (
 
 // backupStorage returns an s3 BackupStorage the BackupStorage controller has
 // accepted.
-func backupStorage(parameters string, tls *commonv1alpha1.TLSConfig) *backupv1alpha1.BackupStorage {
-	return &backupv1alpha1.BackupStorage{
+func backupStorage(parameters string, tls *commonv1.TLSConfig) *backupv1.BackupStorage {
+	return &backupv1.BackupStorage{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-storage", Namespace: "default", Generation: 1},
-		Spec: backupv1alpha1.BackupStorageSpec{
-			BackupStorageClassRef: commonv1alpha1.ObjectRef{Name: s3.ClassName},
-			Location:              backupv1alpha1.BackupStorageLocation{ObjectStore: &backupv1alpha1.ObjectStoreLocation{Bucket: "backups", Prefix: "team"}},
+		Spec: backupv1.BackupStorageSpec{
+			BackupStorageClassRef: commonv1.ObjectRef{Name: s3.ClassName},
+			Location:              backupv1.BackupStorageLocation{ObjectStore: &backupv1.ObjectStoreLocation{Bucket: "backups", Prefix: "team"}},
 			Parameters:            &runtime.RawExtension{Raw: []byte(parameters)},
-			Authentication: commonv1alpha1.Authentication{
+			Authentication: commonv1.Authentication{
 				Mode:                 s3.AuthModeAccessKey,
-				CredentialsSecretRef: &commonv1alpha1.SecretRef{Name: "my-storage-credentials"},
+				CredentialsSecretRef: &commonv1.SecretRef{Name: "my-storage-credentials"},
 			},
 			TLS: tls,
 		},
-		Status: backupv1alpha1.BackupStorageStatus{
+		Status: backupv1.BackupStorageStatus{
 			Conditions: []metav1.Condition{{
-				Type:               backupv1alpha1.BackupStorageConditionAccepted,
+				Type:               backupv1.BackupStorageConditionAccepted,
 				Status:             metav1.ConditionTrue,
-				Reason:             backupv1alpha1.ReasonAccepted,
+				Reason:             backupv1.ReasonAccepted,
 				ObservedGeneration: 1,
 			}},
 		},
@@ -75,10 +75,10 @@ func backupStorage(parameters string, tls *commonv1alpha1.TLSConfig) *backupv1al
 
 // rejectedBackupStorage returns backupStorage as the BackupStorage controller
 // leaves it when its credentials Secret is missing.
-func rejectedBackupStorage() *backupv1alpha1.BackupStorage {
+func rejectedBackupStorage() *backupv1.BackupStorage {
 	bs := backupStorage(minioParameters, nil)
 	bs.Status.Conditions[0].Status = metav1.ConditionFalse
-	bs.Status.Conditions[0].Reason = backupv1alpha1.ReasonCredentialsNotFound
+	bs.Status.Conditions[0].Reason = backupv1.ReasonCredentialsNotFound
 	return bs
 }
 
@@ -114,7 +114,7 @@ func liveCluster() *k8ssandraapi.K8ssandraCluster {
 	}
 }
 
-func uidBackupInstance(schedules []corev1alpha1.InstanceBackupSchedule) *corev1alpha1.Instance {
+func uidBackupInstance(schedules []oecorev1.InstanceBackupSchedule) *oecorev1.Instance {
 	instance := backupInstance(schedules)
 	instance.UID = "instance-uid"
 	return instance
@@ -125,7 +125,7 @@ func TestBuildMedusa(t *testing.T) {
 
 	tests := map[string]struct {
 		parameters string
-		tls        *commonv1alpha1.TLSConfig
+		tls        *commonv1.TLSConfig
 		want       medusaapi.Storage
 	}{
 		"plain http MinIO endpoint": {
@@ -173,7 +173,7 @@ func TestBuildMedusa(t *testing.T) {
 		},
 		"other S3-compatible gateway without certificate verification": {
 			parameters: `{"region":"us-east-1","endpointURL":"https://seaweedfs.local:8333","implementation":"other"}`,
-			tls:        &commonv1alpha1.TLSConfig{InsecureSkipVerify: true},
+			tls:        &commonv1.TLSConfig{InsecureSkipVerify: true},
 			want: medusaapi.Storage{
 				StorageProvider: "s3_compatible",
 				Region:          "us-east-1",
@@ -187,7 +187,7 @@ func TestBuildMedusa(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			c := fakeClientContext(uidBackupInstance([]corev1alpha1.InstanceBackupSchedule{
+			c := fakeClientContext(uidBackupInstance([]oecorev1.InstanceBackupSchedule{
 				{Name: "daily", Enabled: true, Cron: "0 2 * * *", Retention: countRetention(7)},
 			}), backupStorage(tc.parameters, tc.tls), storageCredentials())
 
@@ -258,22 +258,22 @@ func TestBuildMedusaHoldsStorage(t *testing.T) {
 	}{
 		"missing storage": {
 			storage:    func() []client.Object { return nil },
-			wantReason: corev1alpha1.ReasonBackupStorageNotFound,
+			wantReason: oecorev1.ReasonBackupStorageNotFound,
 		},
 		"storage not accepted": {
 			storage: func() []client.Object {
 				return []client.Object{rejectedBackupStorage()}
 			},
-			wantReason: corev1alpha1.ReasonBackupStorageNotAccepted,
+			wantReason: oecorev1.ReasonBackupStorageNotAccepted,
 		},
 		"custom CA, which Medusa cannot verify against": {
 			storage: func() []client.Object {
 				return []client.Object{backupStorage(`{"region":"us-east-1","endpointURL":"https://s3.example.com"}`,
-					&commonv1alpha1.TLSConfig{CA: &commonv1alpha1.CABundleSource{
-						SecretKeyRef: &commonv1alpha1.SecretKeyRef{Name: "storage-ca", Key: "ca.crt"},
+					&commonv1.TLSConfig{CA: &commonv1.CABundleSource{
+						SecretKeyRef: &commonv1.SecretKeyRef{Name: "storage-ca", Key: "ca.crt"},
 					}})}
 			},
-			wantReason: corev1alpha1.ReasonTLSOptionUnsupported,
+			wantReason: oecorev1.ReasonTLSOptionUnsupported,
 		},
 	}
 
@@ -316,9 +316,9 @@ func assertStorageReason(t *testing.T, c *controller.Context, want string) {
 
 // syncedBackupInstance is uidBackupInstance with an engine Sync can render
 // without a Provider.
-func syncedBackupInstance(cron string) *corev1alpha1.Instance {
-	instance := uidBackupInstance([]corev1alpha1.InstanceBackupSchedule{{Name: "daily", Enabled: true, Cron: cron}})
-	instance.Spec.Components[common.ComponentEngine] = corev1alpha1.ComponentSpec{
+func syncedBackupInstance(cron string) *oecorev1.Instance {
+	instance := uidBackupInstance([]oecorev1.InstanceBackupSchedule{{Name: "daily", Enabled: true, Cron: cron}})
+	instance.Spec.Components[common.ComponentEngine] = oecorev1.ComponentSpec{
 		Type:  common.ComponentTypeCassandra,
 		Image: "k8ssandra/cass-management-api:5.0.4-ubi",
 	}
@@ -340,7 +340,7 @@ func TestSyncHoldsBackupStorage(t *testing.T) {
 		assert.Equal(t, testMedusaPrefix, kc.Spec.Medusa.StorageProperties.Prefix)
 		rendered := kc.Spec.Medusa
 
-		bs := &backupv1alpha1.BackupStorage{}
+		bs := &backupv1.BackupStorage{}
 		require.NoError(t, c.Get(bs, "my-storage"))
 		bs.Status.Conditions[0].Status = metav1.ConditionFalse
 		require.NoError(t, c.Client().Update(context.Background(), bs))

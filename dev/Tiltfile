@@ -50,7 +50,7 @@ install_openeverest = str2bool(os.getenv('INSTALL_OPENEVEREST', 'true'))
 # refuses to install on it, and the provider would stay unready. Run the core
 # from that commit instead, with INSTALL_OPENEVEREST=false (`make openeverest-ref`
 # prints it).
-openeverest_version = os.getenv('OPENEVEREST_VERSION', '2.0.0-alpha.2')
+openeverest_version = os.getenv('OPENEVEREST_VERSION', '2.0.0-rc.1')
 
 # Helm repository that hosts the OpenEverest core chart.
 openeverest_helm_repo = os.getenv(

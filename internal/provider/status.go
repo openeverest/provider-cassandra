@@ -18,8 +18,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
@@ -63,7 +63,7 @@ var datacenterOperations = []struct {
 }{
 	{cassdcapi.DatacenterScalingUp, "Adding Cassandra nodes", "", ""},
 	{cassdcapi.DatacenterScalingDown, "Removing Cassandra nodes", "", ""},
-	{cassdcapi.DatacenterResizingVolumes, "Resizing volumes", corev1alpha1.ConditionStorageResizing, reasonResizingVolumes},
+	{cassdcapi.DatacenterResizingVolumes, "Resizing volumes", oecorev1.ConditionStorageResizing, reasonResizingVolumes},
 	{cassdcapi.DatacenterReplacingNodes, "Replacing Cassandra nodes", "", ""},
 	{cassdcapi.DatacenterRollingRestart, "Restarting Cassandra nodes", "", ""},
 	{cassdcapi.DatacenterUpdating, "Rolling out changes", "", ""},
@@ -102,7 +102,7 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 		return controller.Status{}, err
 	}
 	if restoring {
-		status = status.WithOperation(corev1alpha1.ConditionRestoring, corev1alpha1.ConditionRestoring, "Restore is running")
+		status = status.WithOperation(oecorev1.ConditionRestoring, oecorev1.ConditionRestoring, "Restore is running")
 		status.Message = "Restore is running"
 	}
 
@@ -111,7 +111,7 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 		return controller.Status{}, err
 	}
 	if nodes.upgrading != "" {
-		status = status.WithOperation(corev1alpha1.ConditionUpgrading, reasonRollingOutImage, nodes.upgrading)
+		status = status.WithOperation(oecorev1.ConditionUpgrading, reasonRollingOutImage, nodes.upgrading)
 	}
 	if status.Available == controller.AvailabilityUnreported {
 		switch {
@@ -271,7 +271,7 @@ func cassandraInitialized(kc *k8ssandraapi.K8ssandraCluster) bool {
 // hasActiveRestore reports whether a Restore targeting this Instance has not
 // reached a terminal state yet.
 func hasActiveRestore(c *controller.Context) (bool, error) {
-	restores := &backupv1alpha1.RestoreList{}
+	restores := &backupv1.RestoreList{}
 	if err := c.Client().List(c.Context(), restores,
 		client.InNamespace(c.Namespace()),
 		client.MatchingFields{controller.IndexRestoreInstanceName: c.Name()},
@@ -284,7 +284,7 @@ func hasActiveRestore(c *controller.Context) (bool, error) {
 			continue
 		}
 		switch r.Status.State {
-		case backupv1alpha1.RestoreStateSucceeded, backupv1alpha1.RestoreStateFailed:
+		case backupv1.RestoreStateSucceeded, backupv1.RestoreStateFailed:
 		default:
 			return true, nil
 		}
@@ -372,7 +372,7 @@ func podReady(pod *corev1.Pod) bool {
 
 // enqueueRestoreInstance maps a Restore to the Instance it targets.
 func enqueueRestoreInstance(_ context.Context, obj client.Object) []reconcile.Request {
-	r, ok := obj.(*backupv1alpha1.Restore)
+	r, ok := obj.(*backupv1.Restore)
 	if !ok || r.Spec.InstanceRef.Name == "" {
 		return nil
 	}

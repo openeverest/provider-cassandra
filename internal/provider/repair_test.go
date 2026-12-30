@@ -12,26 +12,26 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
 	"github.com/openeverest/openeverest/api/v2/contract"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
 )
 
 // repairCatalog is a Provider whose catalog knows two Reaper versions.
-func repairCatalog() *corev1alpha1.Provider {
-	return &corev1alpha1.Provider{
+func repairCatalog() *oecorev1.Provider {
+	return &oecorev1.Provider{
 		ObjectMeta: metav1.ObjectMeta{Name: common.ProviderName},
-		Spec: corev1alpha1.ProviderSpec{
-			Components: map[string]corev1alpha1.Component{
+		Spec: oecorev1.ProviderSpec{
+			Components: map[string]oecorev1.Component{
 				common.ComponentRepair: {Type: common.ComponentTypeReaper},
 			},
-			ComponentTypes: map[string]corev1alpha1.ComponentType{
+			ComponentTypes: map[string]oecorev1.ComponentType{
 				common.ComponentTypeReaper: {
 					DefaultVersion: "5.1.0",
-					Versions: []corev1alpha1.ComponentVersion{
+					Versions: []oecorev1.ComponentVersion{
 						{Version: "5.0.1", Image: "thelastpickle/cassandra-reaper:5.0.1"},
 						{Version: "5.1.0", Image: "thelastpickle/cassandra-reaper:5.1.0"},
 					},
@@ -41,8 +41,8 @@ func repairCatalog() *corev1alpha1.Provider {
 	}
 }
 
-func repairInstance(repair *corev1alpha1.ComponentSpec) *corev1alpha1.Instance {
-	components := map[string]corev1alpha1.ComponentSpec{
+func repairInstance(repair *oecorev1.ComponentSpec) *oecorev1.Instance {
+	components := map[string]oecorev1.ComponentSpec{
 		common.ComponentEngine: {Type: common.ComponentTypeCassandra, Image: "k8ssandra/cass-management-api:5.0.4-ubi"},
 	}
 	if repair != nil {
@@ -63,7 +63,7 @@ func TestBuildReaper(t *testing.T) {
 
 	t.Run("defaults", func(t *testing.T) {
 		t.Parallel()
-		instance := repairInstance(&corev1alpha1.ComponentSpec{Type: common.ComponentTypeReaper})
+		instance := repairInstance(&oecorev1.ComponentSpec{Type: common.ComponentTypeReaper})
 		c := fakeClientContext(instance, repairCatalog())
 
 		reaper, err := buildReaper(c)
@@ -87,7 +87,7 @@ func TestBuildReaper(t *testing.T) {
 
 	t.Run("version picks the catalog image", func(t *testing.T) {
 		t.Parallel()
-		instance := repairInstance(&corev1alpha1.ComponentSpec{Version: "5.0.1"})
+		instance := repairInstance(&oecorev1.ComponentSpec{Version: "5.0.1"})
 		reaper, err := buildReaper(fakeClientContext(instance, repairCatalog()))
 		require.NoError(t, err)
 		assert.Equal(t, "5.0.1", reaper.ContainerImage.Tag)
@@ -97,14 +97,14 @@ func TestBuildReaper(t *testing.T) {
 		t.Parallel()
 		tolerations := []corev1.Toleration{{Key: "dedicated", Operator: corev1.TolerationOpExists}}
 		affinity := &corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{}}
-		instance := repairInstance(&corev1alpha1.ComponentSpec{
+		instance := repairInstance(&oecorev1.ComponentSpec{
 			Version: "5.0.1",
 			Image:   "registry.example.com:5000/mirror/tlp/cassandra-reaper:5.1.0",
 			Resources: &corev1.ResourceRequirements{
 				Requests: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("2Gi")},
 				Limits:   corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("3Gi")},
 			},
-			SchedulingPolicy: &commonv1alpha1.SchedulingPolicy{Tolerations: tolerations, Affinity: affinity},
+			SchedulingPolicy: &commonv1.SchedulingPolicy{Tolerations: tolerations, Affinity: affinity},
 		})
 
 		reaper, err := buildReaper(fakeClientContext(instance, repairCatalog()))
@@ -121,7 +121,7 @@ func TestBuildReaper(t *testing.T) {
 
 	t.Run("no memory limit leaves the heap to the operator", func(t *testing.T) {
 		t.Parallel()
-		instance := repairInstance(&corev1alpha1.ComponentSpec{
+		instance := repairInstance(&oecorev1.ComponentSpec{
 			Resources: &corev1.ResourceRequirements{
 				Requests: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("2Gi")},
 			},
@@ -176,7 +176,7 @@ func TestParseImage(t *testing.T) {
 func TestSyncReaper(t *testing.T) {
 	t.Parallel()
 
-	instance := repairInstance(&corev1alpha1.ComponentSpec{Type: common.ComponentTypeReaper})
+	instance := repairInstance(&oecorev1.ComponentSpec{Type: common.ComponentTypeReaper})
 	c := fakeClientContext(instance, repairCatalog())
 	require.NoError(t, New().Sync(c))
 

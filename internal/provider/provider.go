@@ -22,8 +22,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/definition/backupclasses"
@@ -129,7 +129,7 @@ func New(opts ...Option) *Provider {
 					predicate.Or(controller.GenerationChangedPredicate, clusterStatusChanged)),
 				// Restores are not owned by the Instance, and its phase has to
 				// enter and leave Restoring when one starts or ends.
-				controller.WatchExternal(&backupv1alpha1.Restore{},
+				controller.WatchExternal(&backupv1.Restore{},
 					handler.EnqueueRequestsFromMapFunc(enqueueRestoreInstance)),
 				// PITR storage status advances as Medusa backup jobs finish.
 				controller.WatchExternal(&medusaapi.MedusaBackupJob{},
@@ -325,7 +325,7 @@ func datacenterNameFor(c *controller.Context) (string, error) {
 
 // resolveEngineImage resolves the Cassandra management-api image, preferring a
 // user override, then the version-bundle image, then the type default.
-func resolveEngineImage(c *controller.Context, engine corev1alpha1.ComponentSpec) (version, image string, err error) {
+func resolveEngineImage(c *controller.Context, engine oecorev1.ComponentSpec) (version, image string, err error) {
 	version = engine.Version
 	if engine.Image != "" {
 		return version, engine.Image, nil
@@ -347,7 +347,7 @@ func resolveEngineImage(c *controller.Context, engine corev1alpha1.ComponentSpec
 // heapMaxSize parameters (see components.CassandraParameters) into
 // k8ssandra-operator's JvmOptions. Both are optional: left unset,
 // sizeJvmMemory sizes the heap from the engine container's memory.
-func resolveJvmOptions(engine corev1alpha1.ComponentSpec) (k8ssandraapi.JvmOptions, field.ErrorList) {
+func resolveJvmOptions(engine oecorev1.ComponentSpec) (k8ssandraapi.JvmOptions, field.ErrorList) {
 	path := field.NewPath("spec", "components").Key(common.ComponentEngine).Child("parameters")
 	var params components.CassandraParameters
 	if engine.Parameters != nil && engine.Parameters.Raw != nil {
@@ -463,7 +463,7 @@ func sizesJvmMemory(cassandra *k8ssandraapi.CassandraClusterTemplate) bool {
 
 // buildStorageConfig maps the engine storage requirements onto the cass-operator
 // data volume claim.
-func buildStorageConfig(storage *corev1alpha1.Storage) *cassdcapi.StorageConfig {
+func buildStorageConfig(storage *oecorev1.Storage) *cassdcapi.StorageConfig {
 	size := resource.MustParse(defaultStorageSize)
 	var storageClass *string
 	if storage != nil {

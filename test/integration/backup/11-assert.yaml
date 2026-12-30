@@ -41,7 +41,7 @@ kind: MedusaBackupSchedule
 metadata:
   name: sched-0281f9dd
   labels:
-    app.kubernetes.io/instance: cass-backup
+    core.openeverest.io/instance: cass-backup
     cassandra.providers.openeverest.io/schedule: hourly
     cassandra.providers.openeverest.io/storage: s3-storage
     cassandra.providers.openeverest.io/class: medusa

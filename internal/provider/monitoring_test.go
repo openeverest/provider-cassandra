@@ -32,7 +32,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/yaml"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
@@ -42,7 +42,7 @@ import (
 // and kept while later changes roll the pods.
 func TestMonitoringSources(t *testing.T) {
 	t.Parallel()
-	engine := corev1alpha1.MetricsEndpoint{
+	engine := oecorev1.MetricsEndpoint{
 		Component: common.ComponentEngine,
 		PodSelector: map[string]string{
 			controller.InstanceLabel:  "test-instance",
@@ -61,12 +61,12 @@ func TestMonitoringSources(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		objs []client.Object
-		want []corev1alpha1.MetricsEndpoint
+		want []oecorev1.MetricsEndpoint
 	}{
 		{name: "no cluster yet"},
 		{name: "cluster initializing", objs: []client.Object{notInitialized}},
-		{name: "cluster ready", objs: []client.Object{initializedCluster(cassdcapi.ProgressReady)}, want: []corev1alpha1.MetricsEndpoint{engine}},
-		{name: "rolling restart", objs: []client.Object{rolling}, want: []corev1alpha1.MetricsEndpoint{engine}},
+		{name: "cluster ready", objs: []client.Object{initializedCluster(cassdcapi.ProgressReady)}, want: []oecorev1.MetricsEndpoint{engine}},
+		{name: "rolling restart", objs: []client.Object{rolling}, want: []oecorev1.MetricsEndpoint{engine}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -107,15 +107,15 @@ func TestProviderDeclaresEngineMetrics(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(providerSpecPath)
 	require.NoError(t, err)
-	var provider corev1alpha1.Provider
+	var provider oecorev1.Provider
 	require.NoError(t, yaml.Unmarshal(data, &provider))
 	spec := provider.Spec
 	engineType := spec.Components[common.ComponentEngine].Type
 
 	assert.Equal(t, "cassandra", spec.ComponentTypes[engineType].Kind)
 	require.NotNil(t, spec.Monitoring)
-	assert.Equal(t, map[string]corev1alpha1.MonitoringComponentType{
-		engineType: {Metrics: corev1alpha1.MetricsSourceNative},
+	assert.Equal(t, map[string]oecorev1.MonitoringComponentType{
+		engineType: {Metrics: oecorev1.MetricsSourceNative},
 	}, spec.Monitoring.ComponentTypes, "Medusa and Reaper publish no metrics")
 	assert.Empty(t, spec.Monitoring.Integrations, "the provider renders no operator-native integration")
 	assert.NotContains(t, spec.Components, "monitoring", "monitoring is spec.monitoring.destinations, not a component")

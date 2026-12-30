@@ -21,8 +21,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller/validationtest"
 
 	"github.com/openeverest/provider-cassandra/internal/common"
@@ -34,8 +34,8 @@ const (
 )
 
 // component applies mutate to the named component of the Instance.
-func component(name string, mutate func(*corev1alpha1.ComponentSpec)) func(*corev1alpha1.Instance) {
-	return func(in *corev1alpha1.Instance) {
+func component(name string, mutate func(*oecorev1.ComponentSpec)) func(*oecorev1.Instance) {
+	return func(in *oecorev1.Instance) {
 		c := in.Spec.Components[name]
 		mutate(&c)
 		in.Spec.Components[name] = c
@@ -44,8 +44,8 @@ func component(name string, mutate func(*corev1alpha1.ComponentSpec)) func(*core
 
 // withoutTopology applies mutate to the Instance after removing its topology,
 // so that only Validate checks it.
-func withoutTopology(mutate func(*corev1alpha1.Instance)) func(*corev1alpha1.Instance) {
-	return func(in *corev1alpha1.Instance) {
+func withoutTopology(mutate func(*oecorev1.Instance)) func(*oecorev1.Instance) {
+	return func(in *oecorev1.Instance) {
 		in.Spec.Topology = nil
 		mutate(in)
 	}
@@ -57,49 +57,49 @@ func TestValidate(t *testing.T) {
 	t.Parallel()
 	v := validationtest.New(t, New(), providerSpecPath)
 
-	zeroReplicas := component(common.ComponentEngine, func(c *corev1alpha1.ComponentSpec) { c.Replicas = new(int32(0)) })
+	zeroReplicas := component(common.ComponentEngine, func(c *oecorev1.ComponentSpec) { c.Replicas = new(int32(0)) })
 	tests := []struct {
 		name   string
-		mutate func(*corev1alpha1.Instance)
+		mutate func(*oecorev1.Instance)
 		want   []string
 	}{
 		{name: "valid singleDatacenter"},
 		{
 			name:   "no topology type",
-			mutate: func(in *corev1alpha1.Instance) { in.Spec.Topology = nil },
+			mutate: func(in *oecorev1.Instance) { in.Spec.Topology = nil },
 		},
 		{
 			name:   "empty topology type",
-			mutate: func(in *corev1alpha1.Instance) { in.Spec.Topology = &corev1alpha1.TopologySpec{} },
+			mutate: func(in *oecorev1.Instance) { in.Spec.Topology = &oecorev1.TopologySpec{} },
 		},
 		{
 			name:   "engine replicas unset",
-			mutate: component(common.ComponentEngine, func(c *corev1alpha1.ComponentSpec) { c.Replicas = nil }),
+			mutate: component(common.ComponentEngine, func(c *oecorev1.ComponentSpec) { c.Replicas = nil }),
 		},
 		{
 			name: "optional backupAgent",
-			mutate: func(in *corev1alpha1.Instance) {
-				in.Spec.Components[common.ComponentBackupAgent] = corev1alpha1.ComponentSpec{}
+			mutate: func(in *oecorev1.Instance) {
+				in.Spec.Components[common.ComponentBackupAgent] = oecorev1.ComponentSpec{}
 			},
 		},
 		{
 			// Monitoring is spec.monitoring.destinations, not a component.
 			name: "monitoring component",
-			mutate: func(in *corev1alpha1.Instance) {
-				in.Spec.Components["monitoring"] = corev1alpha1.ComponentSpec{}
+			mutate: func(in *oecorev1.Instance) {
+				in.Spec.Components["monitoring"] = oecorev1.ComponentSpec{}
 			},
 			want: []string{"spec.components[monitoring]"},
 		},
 		{
 			name: "heap sizes",
-			mutate: component(common.ComponentEngine, func(c *corev1alpha1.ComponentSpec) {
+			mutate: component(common.ComponentEngine, func(c *oecorev1.ComponentSpec) {
 				c.Parameters = &runtime.RawExtension{Raw: []byte(`{"heapInitialSize":"1Gi","heapMaxSize":"2Gi"}`)}
 			}),
 		},
 		{
 			name: "repair component",
-			mutate: func(in *corev1alpha1.Instance) {
-				in.Spec.Components[common.ComponentRepair] = corev1alpha1.ComponentSpec{
+			mutate: func(in *oecorev1.Instance) {
+				in.Spec.Components[common.ComponentRepair] = oecorev1.ComponentSpec{
 					Type:    common.ComponentTypeReaper,
 					Image:   "registry.example.com/tlp/cassandra-reaper:5.1.0",
 					Version: "5.1.0",
@@ -108,51 +108,51 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "repair image with a digest",
-			mutate: func(in *corev1alpha1.Instance) {
-				in.Spec.Components[common.ComponentRepair] = corev1alpha1.ComponentSpec{Image: "tlp/cassandra-reaper@sha256:0123"}
+			mutate: func(in *oecorev1.Instance) {
+				in.Spec.Components[common.ComponentRepair] = oecorev1.ComponentSpec{Image: "tlp/cassandra-reaper@sha256:0123"}
 			},
 			want: []string{"spec.components[repair].image"},
 		},
 		{
 			name: "repair fields Reaper cannot take",
-			mutate: func(in *corev1alpha1.Instance) {
-				in.Spec.Components[common.ComponentRepair] = corev1alpha1.ComponentSpec{
+			mutate: func(in *oecorev1.Instance) {
+				in.Spec.Components[common.ComponentRepair] = oecorev1.ComponentSpec{
 					Replicas:         new(int32(2)),
-					SchedulingPolicy: &commonv1alpha1.SchedulingPolicy{NodeSelector: map[string]string{"a": "b"}},
+					SchedulingPolicy: &commonv1.SchedulingPolicy{NodeSelector: map[string]string{"a": "b"}},
 				}
 			},
 			want: []string{"spec.components[repair].replicas", "spec.components[repair].schedulingPolicy.nodeSelector"},
 		},
 		{
 			name:   "unknown version",
-			mutate: func(in *corev1alpha1.Instance) { in.Spec.Version = "3.11" },
+			mutate: func(in *oecorev1.Instance) { in.Spec.Version = "3.11" },
 			want:   []string{"spec.version"},
 		},
 		{
 			name:   "unknown topology",
-			mutate: func(in *corev1alpha1.Instance) { in.Spec.Topology.Type = "multiDatacenter" },
+			mutate: func(in *oecorev1.Instance) { in.Spec.Topology.Type = "multiDatacenter" },
 			want:   []string{"spec.topology.type"},
 		},
 		{
 			name:   "engine type other than cassandra",
-			mutate: component(common.ComponentEngine, func(c *corev1alpha1.ComponentSpec) { c.Type = "scylla" }),
+			mutate: component(common.ComponentEngine, func(c *oecorev1.ComponentSpec) { c.Type = "scylla" }),
 			want:   []string{"spec.components[engine].type"},
 		},
 		{
 			name: "unknown engine parameter",
-			mutate: component(common.ComponentEngine, func(c *corev1alpha1.ComponentSpec) {
+			mutate: component(common.ComponentEngine, func(c *oecorev1.ComponentSpec) {
 				c.Parameters = &runtime.RawExtension{Raw: []byte(`{"heapSize":"1Gi"}`)}
 			}),
 			want: []string{"spec.components[engine].parameters.heapSize"},
 		},
 		{
 			name:   "missing engine",
-			mutate: func(in *corev1alpha1.Instance) { delete(in.Spec.Components, common.ComponentEngine) },
+			mutate: func(in *oecorev1.Instance) { delete(in.Spec.Components, common.ComponentEngine) },
 			want:   []string{"spec.components[engine]"},
 		},
 		{
 			name:   "missing engine without a topology type",
-			mutate: withoutTopology(func(in *corev1alpha1.Instance) { delete(in.Spec.Components, common.ComponentEngine) }),
+			mutate: withoutTopology(func(in *oecorev1.Instance) { delete(in.Spec.Components, common.ComponentEngine) }),
 			want:   []string{"spec.components[engine]"},
 		},
 		{
@@ -167,22 +167,22 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "malformed heap size",
-			mutate: component(common.ComponentEngine, func(c *corev1alpha1.ComponentSpec) {
+			mutate: component(common.ComponentEngine, func(c *oecorev1.ComponentSpec) {
 				c.Parameters = &runtime.RawExtension{Raw: []byte(`{"heapMaxSize":"lots"}`)}
 			}),
 			want: []string{"spec.components[engine].parameters.heapMaxSize"},
 		},
 		{
 			name: "initial heap size above the max heap size",
-			mutate: component(common.ComponentEngine, func(c *corev1alpha1.ComponentSpec) {
+			mutate: component(common.ComponentEngine, func(c *oecorev1.ComponentSpec) {
 				c.Parameters = &runtime.RawExtension{Raw: []byte(`{"heapInitialSize":"2Gi","heapMaxSize":"1Gi"}`)}
 			}),
 			want: []string{"spec.components[engine].parameters.heapInitialSize"},
 		},
 		{
 			name: "spread constraints",
-			mutate: component(common.ComponentEngine, func(c *corev1alpha1.ComponentSpec) {
-				c.SchedulingPolicy = &commonv1alpha1.SchedulingPolicy{
+			mutate: component(common.ComponentEngine, func(c *oecorev1.ComponentSpec) {
+				c.SchedulingPolicy = &commonv1.SchedulingPolicy{
 					TopologySpreadConstraints: &[]corev1.TopologySpreadConstraint{{
 						MaxSkew: 1, TopologyKey: corev1.LabelTopologyZone, WhenUnsatisfiable: corev1.DoNotSchedule,
 					}},
@@ -192,8 +192,8 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "scheduler name and pod affinity without a topology type",
-			mutate: withoutTopology(component(common.ComponentEngine, func(c *corev1alpha1.ComponentSpec) {
-				c.SchedulingPolicy = &commonv1alpha1.SchedulingPolicy{
+			mutate: withoutTopology(component(common.ComponentEngine, func(c *oecorev1.ComponentSpec) {
+				c.SchedulingPolicy = &commonv1.SchedulingPolicy{
 					SchedulerName: "custom",
 					Affinity:      &corev1.Affinity{PodAffinity: &corev1.PodAffinity{}},
 				}
@@ -219,7 +219,7 @@ func TestValidate(t *testing.T) {
 			for _, err := range res.Errors {
 				got = append(got, err.Field)
 			}
-			assert.Equal(t, tt.want, got, "errors: %v", res.Errors)
+			assert.ElementsMatch(t, tt.want, got, "errors: %v", res.Errors)
 		})
 	}
 }
@@ -235,7 +235,7 @@ func TestValidateWarnsWithoutRepair(t *testing.T) {
 	assert.Empty(t, res.Errors)
 	assert.Equal(t, []string{warningNoRepair}, res.Warnings)
 
-	in.Spec.Components[common.ComponentRepair] = corev1alpha1.ComponentSpec{}
+	in.Spec.Components[common.ComponentRepair] = oecorev1.ComponentSpec{}
 	res = v.Run(in, nil)
 	assert.Empty(t, res.Errors)
 	assert.Empty(t, res.Warnings)

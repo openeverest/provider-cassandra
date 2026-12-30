@@ -54,6 +54,7 @@ spec:
       type: cassandra
     repair:
       type: reaper
+  defaultTopology: singleDatacenter
   defaultVersion: "5.0"
   monitoring:
     componentTypes:

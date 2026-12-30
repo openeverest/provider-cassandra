@@ -9,7 +9,7 @@ metadata:
 status:
   readyReplicas: 1
 ---
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: BackupClass
 metadata:
   name: medusa

@@ -47,7 +47,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-cassandra/definition"
@@ -92,7 +92,7 @@ func storesSecretName(instance string) string     { return instance + "-tls-stor
 
 // instanceTLS decodes the TLS parameters of in, with the defaults applied:
 // disabled, and an Issuer of cert-manager.io.
-func instanceTLS(in *corev1alpha1.Instance) (definition.TLSParameters, error) {
+func instanceTLS(in *oecorev1.Instance) (definition.TLSParameters, error) {
 	var params definition.Parameters
 	if raw := in.Spec.Parameters; raw != nil && len(raw.Raw) > 0 {
 		if err := json.Unmarshal(raw.Raw, &params); err != nil {
@@ -935,7 +935,7 @@ func tlsRolloutMessage(c *controller.Context, kc *k8ssandraapi.K8ssandraCluster)
 
 // clientTLSApproved reports whether the Instance approves the downtime of
 // turning on TLS for clients.
-func clientTLSApproved(in *corev1alpha1.Instance) bool {
+func clientTLSApproved(in *oecorev1.Instance) bool {
 	m := in.Spec.Maintenance
 	return m != nil && (m.Approved == clientTLSToken || m.AutoApproveUpTo == controller.MaintenanceDowntime)
 }
